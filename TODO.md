@@ -1,0 +1,23 @@
+# Roadmap — Cine Vault Hub
+
+- [x] **Fase 0 — Scaffold & Infraestrutura**
+  - [x] Estrutura de pastas da vault (`Filmes/`, `Series/`, `Animes/`, `Listas/`, `assets/`)
+  - [x] Scaffold TypeScript + React 18 + esbuild + GitHub Actions (BRAT)
+  - [x] `i18n` (`pt-BR` / `en`) + multi-moeda + testes de higiene e schema
+- [ ] **Fase 1 — Núcleo de Dados, Biblioteca & Vitrine (`v0.1.0`)**
+  - [ ] Indexador do vault (`vaultIndex.ts`) e escritor seguro (`mediaWriter.ts`)
+  - [ ] Vitrine Storefront (Hero, Em Andamento, Pódio Top 5, Painel Duplo, Descoberta)
+  - [ ] Biblioteca (Dock 2 níveis, 3 modos de visualização, filtros e ordenação)
+  - [ ] Ficha Studio (Visualização/Edição, escala dupla de nota, mídia física/gastos, Caderno Vivo)
+  - [ ] Configurações completas (6 abas + preview ao vivo + backup/exportação)
+- [ ] **Fase 2 — Importador Letterboxd + TMDB API (`v0.2.0`)**
+  - [ ] Parser completo dos CSVs/ZIP do Letterboxd com preview e deduplicação
+  - [ ] Provedor TMDB (busca unificada, pôsteres/backdrops locais, temporadas e streaming BR)
+- [ ] **Fase 3 — Diário de Rewatches, Séries & Listas Curadas (`v0.3.0`)**
+  - [ ] Aba Diário cronológico com registro rápido de sessões/rewatches
+  - [ ] Progresso rápido de episódios (`+1 ep`) e banner de Franquia/Saga
+  - [ ] Listas Curadas / Prateleiras & Rankings com Drag & Drop
+- [ ] **Fase 4 — Triagem Rápida, Retrospectiva Anual & Analytics v2 (`v1.0.0`)**
+  - [ ] Triagem Flashcard (`1`–`9`) + Lote com pilha de Desfazer (`Ctrl+Z`)
+  - [ ] Retrospectiva Anual (Wrapped) exportável para `.md`
+  - [ ] Analytics v2 (4 abas clicáveis)
