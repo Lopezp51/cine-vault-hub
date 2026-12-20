@@ -1,0 +1,8 @@
+node_modules/
+data.json
+main.js
+.hotreload
+.migration-manifest.json
+*.log
+.DS_Store
+Thumbs.db

@@ -1,0 +1,25 @@
+{
+	"name": "cine-vault-hub",
+	"version": "0.1.0",
+	"description": "Markdown-first visual hub for movies, TV shows, and anime in Obsidian with Letterboxd import, Watch Diary, Series Tracker, Physical Media spending, Curated Lists, Annual Wrapped, and optional TMDB API integration.",
+	"main": "main.js",
+	"scripts": {
+		"dev": "node esbuild.config.mjs",
+		"build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
+		"typecheck": "tsc -noEmit -skipLibCheck",
+		"test": "node --test tests/*.test.mjs"
+	},
+	"dependencies": {
+		"react": "^18.3.1",
+		"react-dom": "^18.3.1"
+	},
+	"devDependencies": {
+		"@types/node": "^22.0.0",
+		"@types/react": "^18.3.12",
+		"@types/react-dom": "^18.3.1",
+		"builtin-modules": "^4.0.0",
+		"esbuild": "^0.25.0",
+		"obsidian": "latest",
+		"typescript": "^5.7.2"
+	}
+}
