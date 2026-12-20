@@ -1,0 +1,64 @@
+import { Plugin, WorkspaceLeaf, getLanguage } from "obsidian";
+import { configureI18n, t } from "./i18n";
+import { DEFAULT_SETTINGS, type CineVaultSettings } from "./types/media";
+import { CINE_HUB_VIEW_TYPE, CineHubView } from "./ui/CineHubView";
+import { CineVaultSettingsTab } from "./settings/SettingsTab";
+
+export default class CineVaultHubPlugin extends Plugin {
+	settings: CineVaultSettings = { ...DEFAULT_SETTINGS };
+
+	async onload(): Promise<void> {
+		await this.loadSettings();
+		configureI18n(this.settings.language, this.settings.currency, getLanguage());
+
+		this.registerView(CINE_HUB_VIEW_TYPE, (leaf) => new CineHubView(leaf, this));
+
+		this.addRibbonIcon("clapperboard", t("app.openCommand"), () => {
+			void this.activateView();
+		});
+
+		this.addCommand({
+			id: "open-cine-vault-hub",
+			name: t("app.openCommand"),
+			callback: () => {
+				void this.activateView();
+			},
+		});
+
+		this.addSettingTab(new CineVaultSettingsTab(this.app, this));
+	}
+
+	onunload(): void {
+		// Preserve open leaves across reloads per Obsidian guidelines.
+	}
+
+	async loadSettings(): Promise<void> {
+		const loaded = (await this.loadData()) as Partial<CineVaultSettings> | null;
+		this.settings = { ...DEFAULT_SETTINGS, ...(loaded ?? {}) };
+	}
+
+	async saveSettings(): Promise<void> {
+		configureI18n(this.settings.language, this.settings.currency, getLanguage());
+		await this.saveData(this.settings);
+	}
+
+	refreshOpenViews(): void {
+		const leaves = this.app.workspace.getLeavesOfType(CINE_HUB_VIEW_TYPE);
+		for (const leaf of leaves) {
+			const view = leaf.view;
+			if (view instanceof CineHubView) {
+				view.renderApp();
+			}
+		}
+	}
+
+	async activateView(): Promise<void> {
+		const { workspace } = this.app;
+		let leaf: WorkspaceLeaf | null = workspace.getLeavesOfType(CINE_HUB_VIEW_TYPE)[0] ?? null;
+		if (!leaf) {
+			leaf = workspace.getLeaf(true);
+			await leaf.setViewState({ type: CINE_HUB_VIEW_TYPE, active: true });
+		}
+		workspace.revealLeaf(leaf);
+	}
+}
