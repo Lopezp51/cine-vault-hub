@@ -1,6 +1,7 @@
 import { Plugin, WorkspaceLeaf, getLanguage } from "obsidian";
 import { configureI18n, t } from "./i18n";
 import { DEFAULT_SETTINGS, type CineVaultSettings } from "./types/media";
+import { mergeWithDefaultSettings } from "./data/settingsHelpers";
 import { CINE_HUB_VIEW_TYPE, CineHubView } from "./ui/CineHubView";
 import { CineVaultSettingsTab } from "./settings/SettingsTab";
 
@@ -25,6 +26,14 @@ export default class CineVaultHubPlugin extends Plugin {
 			},
 		});
 
+		this.addCommand({
+			id: "add-media-cine-vault",
+			name: t("app.addCommand"),
+			callback: () => {
+				void this.activateView(true);
+			},
+		});
+
 		this.addSettingTab(new CineVaultSettingsTab(this.app, this));
 	}
 
@@ -34,7 +43,7 @@ export default class CineVaultHubPlugin extends Plugin {
 
 	async loadSettings(): Promise<void> {
 		const loaded = (await this.loadData()) as Partial<CineVaultSettings> | null;
-		this.settings = { ...DEFAULT_SETTINGS, ...(loaded ?? {}) };
+		this.settings = mergeWithDefaultSettings(loaded);
 	}
 
 	async saveSettings(): Promise<void> {
@@ -52,7 +61,7 @@ export default class CineVaultHubPlugin extends Plugin {
 		}
 	}
 
-	async activateView(): Promise<void> {
+	async activateView(openAddModal = false): Promise<void> {
 		const { workspace } = this.app;
 		let leaf: WorkspaceLeaf | null = workspace.getLeavesOfType(CINE_HUB_VIEW_TYPE)[0] ?? null;
 		if (!leaf) {
@@ -60,5 +69,8 @@ export default class CineVaultHubPlugin extends Plugin {
 			await leaf.setViewState({ type: CINE_HUB_VIEW_TYPE, active: true });
 		}
 		workspace.revealLeaf(leaf);
+		if (openAddModal && leaf.view instanceof CineHubView) {
+			leaf.view.openAddMediaModal();
+		}
 	}
 }

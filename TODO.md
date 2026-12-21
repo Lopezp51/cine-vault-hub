@@ -4,12 +4,12 @@
   - [x] Estrutura de pastas da vault (`Filmes/`, `Series/`, `Animes/`, `Listas/`, `assets/`)
   - [x] Scaffold TypeScript + React 18 + esbuild + GitHub Actions (BRAT)
   - [x] `i18n` (`pt-BR` / `en`) + multi-moeda + testes de higiene e schema
-- [ ] **Fase 1 — Núcleo de Dados, Biblioteca & Vitrine (`v0.1.0`)**
-  - [ ] Indexador do vault (`vaultIndex.ts`) e escritor seguro (`mediaWriter.ts`)
-  - [ ] Vitrine Storefront (Hero, Em Andamento, Pódio Top 5, Painel Duplo, Descoberta)
-  - [ ] Biblioteca (Dock 2 níveis, 3 modos de visualização, filtros e ordenação)
-  - [ ] Ficha Studio (Visualização/Edição, escala dupla de nota, mídia física/gastos, Caderno Vivo)
-  - [ ] Configurações completas (6 abas + preview ao vivo + backup/exportação)
+- [x] **Fase 1 — Núcleo de Dados, Biblioteca & Vitrine (`v0.1.0`)**
+  - [x] Indexador do vault (`vaultIndex.ts`) e escritor seguro (`mediaWriter.ts`)
+  - [x] Vitrine Storefront (Hero, Em Andamento, Pódio Top 5, Painel Duplo, Descoberta)
+  - [x] Biblioteca (Dock 2 níveis, 3 modos de visualização, filtros e ordenação)
+  - [x] Ficha Studio (Visualização/Edição, escala dupla de nota, mídia física/gastos, Caderno Vivo)
+  - [x] Configurações completas (6 abas + preview ao vivo + backup/exportação)
 - [ ] **Fase 2 — Importador Letterboxd + TMDB API (`v0.2.0`)**
   - [ ] Parser completo dos CSVs/ZIP do Letterboxd com preview e deduplicação
   - [ ] Provedor TMDB (busca unificada, pôsteres/backdrops locais, temporadas e streaming BR)
