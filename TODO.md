@@ -10,9 +10,9 @@
   - [x] Biblioteca (Dock 2 níveis, 3 modos de visualização, filtros e ordenação)
   - [x] Ficha Studio (Visualização/Edição, escala dupla de nota, mídia física/gastos, Caderno Vivo)
   - [x] Configurações completas (6 abas + preview ao vivo + backup/exportação)
-- [ ] **Fase 2 — Importador Letterboxd + TMDB API (`v0.2.0`)**
-  - [ ] Parser completo dos CSVs/ZIP do Letterboxd com preview e deduplicação
-  - [ ] Provedor TMDB (busca unificada, pôsteres/backdrops locais, temporadas e streaming BR)
+- [x] **Fase 2 — Importador Letterboxd + TMDB API (`v0.2.0`)**
+  - [x] Parser completo dos CSVs/ZIP do Letterboxd com preview e deduplicação
+  - [x] Provedor TMDB (busca unificada, pôsteres/backdrops locais, temporadas e streaming BR)
 - [ ] **Fase 3 — Diário de Rewatches, Séries & Listas Curadas (`v0.3.0`)**
   - [ ] Aba Diário cronológico com registro rápido de sessões/rewatches
   - [ ] Progresso rápido de episódios (`+1 ep`) e banner de Franquia/Saga
@@ -21,3 +21,5 @@
   - [ ] Triagem Flashcard (`1`–`9`) + Lote com pilha de Desfazer (`Ctrl+Z`)
   - [ ] Retrospectiva Anual (Wrapped) exportável para `.md`
   - [ ] Analytics v2 (4 abas clicáveis)
+- [ ] **Revisão Final — Tela Principal (Vitrine & Polimento Visual)**
+  - [ ] Revisar layout, seções e ressalvas visuais da tela principal após concluir todas as fases

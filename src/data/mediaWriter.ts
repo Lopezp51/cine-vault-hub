@@ -1,6 +1,11 @@
-import { App, TFile, normalizePath } from "obsidian";
+import { App, TFile, TFolder, normalizePath } from "obsidian";
 import type { ResolvedLocale } from "../i18n/types";
 import type { CineVaultSettings, MediaEditableFields, MediaItem } from "../types/media";
+import {
+	appendLetterboxdReviewsToMarkdown,
+	type LetterboxdInputFile,
+	type LetterboxdReviewItem,
+} from "./letterboxdParser";
 import {
 	applyEditableFieldsToFrontmatter,
 	buildMediaFileName,
@@ -204,4 +209,56 @@ export async function openMediaNoteInObsidian(app: App, filePath: string): Promi
 	if (!(abstract instanceof TFile)) return;
 	const leaf = app.workspace.getLeaf(true);
 	await leaf.openFile(abstract);
+}
+
+export async function appendLetterboxdReviewsToNote(
+	app: App,
+	filePath: string,
+	reviews: LetterboxdReviewItem[]
+): Promise<void> {
+	if (reviews.length === 0) return;
+	const abstract = app.vault.getAbstractFileByPath(normalizePath(filePath));
+	if (!(abstract instanceof TFile)) return;
+	await app.vault.process(abstract, (current) =>
+		appendLetterboxdReviewsToMarkdown(current, reviews)
+	);
+}
+
+export function findLetterboxdFoldersInVault(app: App): string[] {
+	const root = app.vault.getRoot();
+	const matches: string[] = [];
+	for (const child of root.children) {
+		if (child instanceof TFolder && /^letterboxd/i.test(child.name)) {
+			matches.push(child.path);
+		}
+	}
+	return matches.sort();
+}
+
+async function collectCsvFilesInFolder(
+	app: App,
+	folder: TFolder,
+	out: LetterboxdInputFile[]
+): Promise<void> {
+	for (const child of folder.children) {
+		if (child instanceof TFolder) {
+			const lower = child.name.toLowerCase();
+			if (lower === "deleted" || lower === "orphaned") continue;
+			await collectCsvFilesInFolder(app, child, out);
+		} else if (child instanceof TFile && child.extension.toLowerCase() === "csv") {
+			const content = await app.vault.cachedRead(child);
+			out.push({ path: child.path, content });
+		}
+	}
+}
+
+export async function readLetterboxdFolderFromVault(
+	app: App,
+	folderPath: string
+): Promise<LetterboxdInputFile[]> {
+	const target = app.vault.getAbstractFileByPath(normalizePath(folderPath));
+	if (!(target instanceof TFolder)) return [];
+	const files: LetterboxdInputFile[] = [];
+	await collectCsvFilesInFolder(app, target, files);
+	return files;
 }
