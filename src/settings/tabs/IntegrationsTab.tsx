@@ -1,10 +1,44 @@
-import React from "react";
+import React, { useState } from "react";
 import type { SettingsTabSectionProps } from "./GeneralTab";
+import { testTmdbConnection } from "../../providers/tmdbProvider";
 import { useI18n } from "../../i18n/react";
 import { SettingCard, SettingRow } from "../components/SettingsPrimitives";
 
 export const IntegrationsTab: React.FC<SettingsTabSectionProps> = ({ settings, update }) => {
 	const { t } = useI18n();
+	const [testing, setTesting] = useState(false);
+	const [testStatus, setTestStatus] = useState<{
+		kind: "ok" | "error";
+		message: string;
+	} | null>(null);
+
+	const handleTestConnection = async (): Promise<void> => {
+		if (!settings.tmdbApiKey.trim()) {
+			setTestStatus({ kind: "error", message: t("settings.tmdbTestMissing") });
+			return;
+		}
+		setTesting(true);
+		setTestStatus(null);
+		try {
+			const res = await testTmdbConnection(settings.tmdbApiKey);
+			if (res.ok) {
+				const modeLabel = res.authMode === "v4" ? "Token v4 Bearer" : "API Key v3";
+				setTestStatus({
+					kind: "ok",
+					message: t("settings.tmdbTestOk", { mode: modeLabel }),
+				});
+			} else {
+				setTestStatus({
+					kind: "error",
+					message: t("settings.tmdbTestFail", {
+						reason: res.message ?? "Unknown error",
+					}),
+				});
+			}
+		} finally {
+			setTesting(false);
+		}
+	};
 
 	return (
 		<SettingCard title={t("settings.section.integrations")}>
@@ -12,15 +46,36 @@ export const IntegrationsTab: React.FC<SettingsTabSectionProps> = ({ settings, u
 				name={t("settings.tmdbApiKey")}
 				desc={t("settings.tmdbApiKey.desc")}
 				control={
-					<input
-						type="password"
-						value={settings.tmdbApiKey}
-						placeholder={t("settings.tmdbApiKey.placeholder")}
-						onChange={(e) => update("tmdbApiKey", e.target.value)}
-						className="cvh-input"
-					/>
+					<div className="cvh-tmdb-key-control">
+						<input
+							type="password"
+							value={settings.tmdbApiKey}
+							placeholder={t("settings.tmdbApiKey.placeholder")}
+							onChange={(e) => {
+								setTestStatus(null);
+								update("tmdbApiKey", e.target.value);
+							}}
+							className="cvh-input"
+						/>
+						<button
+							type="button"
+							className="cvh-btn-secondary cvh-btn-sm"
+							disabled={testing}
+							onClick={() => void handleTestConnection()}
+						>
+							{testing ? t("settings.tmdbTesting") : t("settings.tmdbTest")}
+						</button>
+					</div>
 				}
 			/>
+
+			{testStatus && (
+				<p
+					className={`cvh-test-status ${testStatus.kind === "ok" ? "is-ok" : "is-error"}`}
+				>
+					{testStatus.message}
+				</p>
+			)}
 
 			<SettingRow
 				name={t("settings.tmdbLanguage")}
@@ -44,6 +99,20 @@ export const IntegrationsTab: React.FC<SettingsTabSectionProps> = ({ settings, u
 						value={settings.tmdbRegion}
 						onChange={(e) => update("tmdbRegion", e.target.value)}
 						className="cvh-input"
+					/>
+				}
+			/>
+
+			<SettingRow
+				name={t("settings.downloadAssetsLocally")}
+				desc={t("settings.downloadAssetsLocally.desc", {
+					assets: settings.assetsFolder || "assets",
+				})}
+				control={
+					<input
+						type="checkbox"
+						checked={settings.downloadAssetsLocally}
+						onChange={(e) => update("downloadAssetsLocally", e.target.checked)}
 					/>
 				}
 			/>

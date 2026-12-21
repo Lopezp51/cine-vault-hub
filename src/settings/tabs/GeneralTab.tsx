@@ -90,6 +90,26 @@ export const GeneralTab: React.FC<SettingsTabSectionProps> = ({ settings, update
 				}
 			/>
 
+			<SettingRow
+				name={t("settings.modalBannerHeight")}
+				desc={t("settings.modalBannerHeight.desc")}
+				control={
+					<div className="cvh-range-control">
+						<input
+							type="range"
+							min={100}
+							max={380}
+							step={10}
+							value={settings.modalBannerHeightPx}
+							onChange={(e) =>
+								update("modalBannerHeightPx", Number(e.target.value))
+							}
+						/>
+						<span className="cvh-range-val">{settings.modalBannerHeightPx}px</span>
+					</div>
+				}
+			/>
+
 			<div className="cvh-theme-swatch-block">
 				<span className="cvh-setting-desc">{t("settings.themePreview")}</span>
 				<div className="cvh-theme-swatches">

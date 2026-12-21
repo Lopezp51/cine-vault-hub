@@ -17,6 +17,14 @@ import { resolveCategoryTheme, CATEGORY_THEME_PALETTES } from "../../data/catego
 import { computeMediaProgressPercent } from "../../data/showcase";
 import { getLocalTodayIso } from "../../data/mediaNotebook";
 import { openMediaNoteInObsidian, updateMediaFrontmatter } from "../../data/mediaWriter";
+import {
+	buildTmdbImageUrl,
+	mergeTmdbIntoEditable,
+	type TmdbMediaKind,
+	type TmdbSearchResult,
+} from "../../data/tmdbNormalize";
+import { resolveAndDownloadTmdbArtwork } from "../../data/posterDownloader";
+import { fetchTmdbDetails, searchTmdb } from "../../providers/tmdbProvider";
 import { useI18n } from "../../i18n/react";
 import {
 	CloseIcon,
@@ -26,6 +34,8 @@ import {
 	HeartIcon,
 	MediaTypeIcon,
 	NotebookIcon,
+	RefreshIcon,
+	SparklesIcon,
 	StatusIcon,
 } from "../icons/MediaIcons";
 import { RatingEditor } from "./RatingControl";
@@ -38,6 +48,7 @@ export interface MediaDetailModalProps {
 	settings: CineVaultSettings;
 	onClose: () => void;
 	onSaved: () => void;
+	onPatchItem?: (filePath: string, patch: Partial<MediaEditableFields>) => void;
 	onSelectItem: (next: MediaItem) => void;
 }
 
@@ -94,6 +105,7 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 	settings,
 	onClose,
 	onSaved,
+	onPatchItem,
 	onSelectItem,
 }) => {
 	const { t, locale, formatMoney, mediaTypeLabel, statusLabel } = useI18n();
@@ -107,6 +119,15 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 	const [streamingText, setStreamingText] = useState(() => item.streamingServices.join(", "));
 	const [tagsText, setTagsText] = useState(() => item.tags.join(", "));
 
+	// Individual TMDB enrichment panel state
+	const hasTmdbKey = settings.tmdbApiKey.trim().length > 0;
+	const [showTmdbPanel, setShowTmdbPanel] = useState(false);
+	const [tmdbLoading, setTmdbLoading] = useState(false);
+	const [tmdbApplying, setTmdbApplying] = useState(false);
+	const [tmdbCandidates, setTmdbCandidates] = useState<TmdbSearchResult[]>([]);
+	const [tmdbOverwrite, setTmdbOverwrite] = useState(false);
+	const [tmdbError, setTmdbError] = useState<string | null>(null);
+
 	useEffect(() => {
 		setDraft(mediaItemToEditable(item));
 		setGenresText(item.genres.join(", "));
@@ -118,6 +139,9 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 
 	useEffect(() => {
 		setIsEditing(false);
+		setShowTmdbPanel(false);
+		setTmdbCandidates([]);
+		setTmdbError(null);
 	}, [item.id]);
 
 	useEffect(() => {
@@ -151,6 +175,7 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 	const modalStyle = useMemo(
 		() =>
 			({
+				"--cvh-studio-banner-height": `${settings.modalBannerHeightPx ?? 220}px`,
 				...(modalTheme.active
 					? {
 							"--cvh-accent": modalTheme.accent,
@@ -159,7 +184,7 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 						}
 					: {}),
 			}) as React.CSSProperties,
-		[modalTheme]
+		[modalTheme, settings.modalBannerHeightPx]
 	);
 
 	const relatedFranchise = useMemo(() => {
@@ -177,7 +202,6 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 	const progressPct = episodic ? computeMediaProgressPercent(item) : null;
 
 	const hasPhysicalSection =
-		item.owned ||
 		Boolean(item.mediaFormat && item.mediaFormat !== "Streaming") ||
 		Boolean(item.edition) ||
 		Boolean(item.store) ||
@@ -206,16 +230,14 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 		setDraft(nextDraft);
 		if (isEditing) return;
 
-		setSaving(true);
+		// Apply optimistic patch immediately so status/star/toggle clicks feel instantaneous
+		onPatchItem?.(item.filePath, patch);
+
 		try {
-			const nextFields: MediaEditableFields = {
-				...mediaItemToEditable(item),
-				...patch,
-			};
-			await updateMediaFrontmatter(app, item.filePath, nextFields);
+			await updateMediaFrontmatter(app, item.filePath, nextDraft);
+			if (!onPatchItem) onSaved();
+		} catch {
 			onSaved();
-		} finally {
-			setSaving(false);
 		}
 	};
 
@@ -248,9 +270,10 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 				tags: splitCsvInput(tagsText),
 			};
 			await updateMediaFrontmatter(app, item.filePath, finalFields);
+			onPatchItem?.(item.filePath, finalFields);
 			new Notice(t("detail.savedNotice"));
 			setIsEditing(false);
-			onSaved();
+			if (!onPatchItem) onSaved();
 		} finally {
 			setSaving(false);
 		}
@@ -264,6 +287,76 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 		setStreamingText(item.streamingServices.join(", "));
 		setTagsText(item.tags.join(", "));
 		setIsEditing(false);
+	};
+
+	const runTmdbSearchForCurrentItem = async (): Promise<void> => {
+		if (!hasTmdbKey) return;
+		setTmdbLoading(true);
+		setTmdbError(null);
+		try {
+			const query = item.originalTitle?.trim() || item.title.trim();
+			const scope = episodic ? "tv" : "movie";
+			let res = await searchTmdb(query, settings, scope, item.year);
+			if (res.length === 0) {
+				res = await searchTmdb(query, settings, "multi");
+			}
+			setTmdbCandidates(res.slice(0, 6));
+		} catch (err) {
+			setTmdbError(err instanceof Error ? err.message : String(err));
+		} finally {
+			setTmdbLoading(false);
+		}
+	};
+
+	const handleToggleTmdbPanel = (): void => {
+		if (showTmdbPanel) {
+			setShowTmdbPanel(false);
+			return;
+		}
+		setShowTmdbPanel(true);
+		if (!item.tmdbId && tmdbCandidates.length === 0) {
+			void runTmdbSearchForCurrentItem();
+		}
+	};
+
+	const applyTmdbEnrichment = async (
+		targetId: number,
+		mediaKind: TmdbMediaKind
+	): Promise<void> => {
+		if (tmdbApplying) return;
+		setTmdbApplying(true);
+		setTmdbError(null);
+		try {
+			const details = await fetchTmdbDetails(targetId, mediaKind, settings);
+			const artwork = await resolveAndDownloadTmdbArtwork(
+				app,
+				{
+					title: item.title,
+					tmdbId: details.tmdbId,
+					posterPath: tmdbOverwrite || !item.poster ? details.posterPath : undefined,
+					backdropPath:
+						tmdbOverwrite || !item.backdrop ? details.backdropPath : undefined,
+					overwrite: tmdbOverwrite,
+				},
+				settings
+			);
+			const merged = mergeTmdbIntoEditable(mediaItemToEditable(item), details, {
+				localPosterPath: artwork.poster,
+				localBackdropPath: artwork.backdrop,
+				overwriteExisting: tmdbOverwrite,
+				keepExistingType: true,
+			});
+			await updateMediaFrontmatter(app, item.filePath, merged);
+			onPatchItem?.(item.filePath, merged);
+			new Notice(t("tmdb.enrichDone"));
+			setShowTmdbPanel(false);
+			if (!onPatchItem) onSaved();
+		} catch (err) {
+			const reason = err instanceof Error ? err.message : String(err);
+			setTmdbError(t("tmdb.enrichError", { reason }));
+		} finally {
+			setTmdbApplying(false);
+		}
 	};
 
 	const hasBackdrop = Boolean(item.backdropUrl);
@@ -280,13 +373,14 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 				style={modalStyle}
 				onClick={(e) => e.stopPropagation()}
 			>
+				<div className="cvh-studio-scroll">
 				{/* Cinematic Backdrop / Sleek Studio Topbar */}
 				<header
 					className={`cvh-studio-hero ${hasBackdrop ? "has-backdrop" : ""}`}
 					style={
 						hasBackdrop && item.backdropUrl
 							? {
-									backgroundImage: `linear-gradient(180deg, rgba(12,14,19,0.52) 0%, rgba(12,14,19,0.28) 42%, var(--background-primary) 100%), url("${item.backdropUrl}")`,
+									backgroundImage: `linear-gradient(180deg, rgba(12,14,19,0.44) 0%, rgba(12,14,19,0.16) 55%, var(--background-primary) 100%), url("${item.backdropUrl}")`,
 								}
 							: {
 									backgroundImage: `radial-gradient(ellipse 70% 120% at 15% 0%, ${palette.accent}1f, transparent 68%)`,
@@ -305,6 +399,16 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 						</div>
 
 						<div className="cvh-studio-actions">
+							{hasTmdbKey && !isEditing && (
+								<button
+									type="button"
+									className={`cvh-btn-secondary cvh-btn-sm ${showTmdbPanel ? "is-active-tool" : ""}`}
+									onClick={handleToggleTmdbPanel}
+								>
+									<SparklesIcon size={13} />
+									<span>{t("tmdb.enrichButton")}</span>
+								</button>
+							)}
 							{!isEditing ? (
 								<button
 									type="button"
@@ -356,6 +460,105 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 
 				{/* 3-Column Cinema Editorial Workspace */}
 				<div className="cvh-studio-body">
+					{showTmdbPanel && (
+						<div className="cvh-studio-tmdb-panel">
+							<div className="cvh-studio-tmdb-head">
+								<span className="cvh-panel-kicker">
+									<SparklesIcon size={12} /> {t("tmdb.enrichTitle")}
+								</span>
+								<div className="cvh-studio-tmdb-controls">
+									<label className="cvh-field-check">
+										<input
+											type="checkbox"
+											checked={tmdbOverwrite}
+											onChange={(e) => setTmdbOverwrite(e.target.checked)}
+										/>
+										<span>{t("tmdb.enrichOverwrite")}</span>
+									</label>
+									{item.tmdbId && (
+										<button
+											type="button"
+											className="cvh-btn-primary cvh-btn-xs"
+											disabled={tmdbApplying}
+											onClick={() =>
+												void applyTmdbEnrichment(
+													item.tmdbId!,
+													episodic ? "tv" : "movie"
+												)
+											}
+										>
+											<RefreshIcon size={12} />
+											<span>
+												{t("tmdb.enrichDirect", { id: item.tmdbId })}
+											</span>
+										</button>
+									)}
+									<button
+										type="button"
+										className="cvh-btn-secondary cvh-btn-xs"
+										disabled={tmdbLoading || tmdbApplying}
+										onClick={() => void runTmdbSearchForCurrentItem()}
+									>
+										{t("tmdb.searchBtn")}
+									</button>
+								</div>
+							</div>
+
+							{tmdbApplying && (
+								<p className="cvh-muted">{t("tmdb.enrichApplying")}</p>
+							)}
+							{tmdbLoading && (
+								<p className="cvh-muted">{t("tmdb.enrichSearching")}</p>
+							)}
+							{tmdbError && <p className="cvh-error-text">{tmdbError}</p>}
+
+							{!tmdbLoading && tmdbCandidates.length > 0 && (
+								<>
+									<p className="cvh-muted">{t("tmdb.enrichPickHint")}</p>
+									<div className="cvh-tmdb-results-grid">
+										{tmdbCandidates.map((cand) => {
+											const thumb = buildTmdbImageUrl(
+												cand.posterPath,
+												"w185"
+											);
+											return (
+												<button
+													key={`${cand.mediaKind}-${cand.tmdbId}`}
+													type="button"
+													className="cvh-tmdb-result-card"
+													disabled={tmdbApplying}
+													onClick={() =>
+														void applyTmdbEnrichment(
+															cand.tmdbId,
+															cand.mediaKind
+														)
+													}
+												>
+													<div className="cvh-tmdb-result-thumb">
+														{thumb ? (
+															<img src={thumb} alt={cand.title} />
+														) : (
+															<span className="cvh-muted">?</span>
+														)}
+													</div>
+													<div className="cvh-tmdb-result-meta">
+														<span className="cvh-tmdb-result-title">
+															{cand.title}
+														</span>
+														<span className="cvh-muted">
+															{mediaTypeLabel(cand.inferredType)}
+															{cand.year ? ` · ${cand.year}` : ""}
+														</span>
+													</div>
+												</button>
+											);
+										})}
+									</div>
+								</>
+							)}
+						</div>
+					)}
+
 					<div className="cvh-studio-grid">
 						{/* LEFT COLUMN: Pure 2:3 Poster Print + Compact Quick Switches */}
 						<aside className="cvh-studio-left">
@@ -1336,6 +1539,7 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 							</div>
 						</aside>
 					</div>
+				</div>
 				</div>
 			</div>
 		</div>

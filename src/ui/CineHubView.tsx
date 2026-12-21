@@ -9,6 +9,7 @@ export class CineHubView extends ItemView {
 	private root: Root | null = null;
 	private plugin: CineVaultHubPlugin;
 	private pendingOpenAddModal = false;
+	private pendingOpenImportModal = false;
 
 	constructor(leaf: WorkspaceLeaf, plugin: CineVaultHubPlugin) {
 		super(leaf);
@@ -40,6 +41,24 @@ export class CineHubView extends ItemView {
 		this.renderApp();
 	}
 
+	openImportLetterboxdModal(): void {
+		this.pendingOpenImportModal = true;
+		this.renderApp();
+	}
+
+	private openPluginSettings = (): void => {
+		const settingApi = (
+			this.app as unknown as {
+				setting?: {
+					open?: () => void;
+					openTabById?: (id: string) => void;
+				};
+			}
+		).setting;
+		settingApi?.open?.();
+		settingApi?.openTabById?.(this.plugin.manifest.id);
+	};
+
 	renderApp(): void {
 		if (!this.root) return;
 		this.root.render(
@@ -51,6 +70,11 @@ export class CineHubView extends ItemView {
 				onConsumeOpenAddModal={() => {
 					this.pendingOpenAddModal = false;
 				}}
+				initialOpenImportModal={this.pendingOpenImportModal}
+				onConsumeOpenImportModal={() => {
+					this.pendingOpenImportModal = false;
+				}}
+				onOpenSettings={this.openPluginSettings}
 			/>
 		);
 	}

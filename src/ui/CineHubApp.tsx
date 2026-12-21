@@ -1,13 +1,14 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
-import type { App } from "obsidian";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { TFile, type App, type TAbstractFile } from "obsidian";
 import type {
 	CineVaultSettings,
 	ConcreteMediaType,
 	HubTab,
+	MediaEditableFields,
 	MediaItem,
 	ViewMode,
 } from "../types/media";
-import { indexVaultMedia } from "../data/vaultIndex";
+import { indexSingleVaultFile, indexVaultMedia, resolveVaultAssetUrl } from "../data/vaultIndex";
 import { toggleMediaFavorite } from "../data/mediaWriter";
 import {
 	DEFAULT_FILTER_STATE,
@@ -15,13 +16,32 @@ import {
 	type MediaFilterState,
 } from "../data/filterAndSort";
 import { resolveCategoryTheme } from "../data/categoryTheme";
+import {
+	canGoBack,
+	canGoForward,
+	createNavHistory,
+	currentNavState,
+	goBack,
+	goForward,
+	pushNavHistory,
+	replaceNavHistory,
+	type NavHistoryState,
+} from "../data/navHistory";
 import { I18nProvider, useI18n } from "../i18n/react";
-import { PlusIcon } from "./icons/MediaIcons";
+import {
+	ChevronLeftIcon,
+	ChevronRightIcon,
+	PlusIcon,
+	SettingsGearIcon,
+	UploadIcon,
+} from "./icons/MediaIcons";
 import { FilterBar } from "./components/FilterBar";
 import { MediaGrid } from "./components/MediaGrid";
 import { ShowcaseView } from "./components/ShowcaseView";
 import { MediaDetailModal } from "./components/MediaDetailModal";
 import { AddMediaModal } from "./components/AddMediaModal";
+import { LetterboxdImportModal } from "./components/LetterboxdImportModal";
+import { TmdbSyncPopover } from "./components/TmdbSyncPopover";
 
 export interface CineHubAppProps {
 	app: App;
@@ -29,6 +49,37 @@ export interface CineHubAppProps {
 	systemLanguage?: string;
 	initialOpenAddModal?: boolean;
 	onConsumeOpenAddModal?: () => void;
+	initialOpenImportModal?: boolean;
+	onConsumeOpenImportModal?: () => void;
+	onOpenSettings?: () => void;
+}
+
+interface HubNavSnapshot {
+	tab: HubTab;
+	filters: MediaFilterState;
+	selectedItemId: string | null;
+}
+
+function areFiltersEqual(a: MediaFilterState, b: MediaFilterState): boolean {
+	return (
+		a.searchQuery === b.searchQuery &&
+		a.type === b.type &&
+		a.source === b.source &&
+		a.status === b.status &&
+		a.genre === b.genre &&
+		a.minRating === b.minRating &&
+		a.onlyFavorites === b.onlyFavorites &&
+		a.onlyOwned === b.onlyOwned &&
+		a.sortBy === b.sortBy
+	);
+}
+
+function areSnapshotsEqual(a: HubNavSnapshot, b: HubNavSnapshot): boolean {
+	return (
+		a.tab === b.tab &&
+		a.selectedItemId === b.selectedItemId &&
+		areFiltersEqual(a.filters, b.filters)
+	);
 }
 
 const CineHubInner: React.FC<CineHubAppProps> = ({
@@ -36,15 +87,228 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 	settings,
 	initialOpenAddModal = false,
 	onConsumeOpenAddModal,
+	initialOpenImportModal = false,
+	onConsumeOpenImportModal,
+	onOpenSettings,
 }) => {
 	const { t, locale } = useI18n();
+	const rootRef = useRef<HTMLDivElement | null>(null);
 
 	const [items, setItems] = useState<MediaItem[]>(() => indexVaultMedia(app, settings));
-	const [activeTab, setActiveTab] = useState<HubTab>("showcase");
-	const [filters, setFilters] = useState<MediaFilterState>(DEFAULT_FILTER_STATE);
+	const [navHistory, setNavHistory] = useState<NavHistoryState<HubNavSnapshot>>(() =>
+		createNavHistory<HubNavSnapshot>({
+			tab: "showcase",
+			filters: DEFAULT_FILTER_STATE,
+			selectedItemId: null,
+		})
+	);
 	const [viewMode, setViewMode] = useState<ViewMode>(settings.defaultViewMode);
-	const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
 	const [showAddModal, setShowAddModal] = useState<boolean>(initialOpenAddModal);
+	const [showImportModal, setShowImportModal] = useState<boolean>(initialOpenImportModal);
+	const [showTmdbPopover, setShowTmdbPopover] = useState<boolean>(false);
+
+	const currentSnap = currentNavState(navHistory);
+	const activeTab = currentSnap.tab;
+	const filters = currentSnap.filters;
+	const selectedItemId = currentSnap.selectedItemId;
+	const backEnabled = canGoBack(navHistory);
+	const forwardEnabled = canGoForward(navHistory);
+
+	const navigateTo = useCallback((next: HubNavSnapshot) => {
+		setNavHistory((prev) => pushNavHistory(prev, next, areSnapshotsEqual));
+	}, []);
+
+	const handleGoBack = useCallback(() => {
+		setNavHistory((prev) => goBack(prev));
+	}, []);
+
+	const handleGoForward = useCallback(() => {
+		setNavHistory((prev) => goForward(prev));
+	}, []);
+
+	const handleChangeTab = useCallback(
+		(tab: HubTab) => {
+			setNavHistory((prev) => {
+				const cur = currentNavState(prev);
+				return pushNavHistory(
+					prev,
+					{ ...cur, tab, selectedItemId: null },
+					areSnapshotsEqual
+				);
+			});
+		},
+		[]
+	);
+
+	const handleChangeFilters = useCallback((nextFilters: MediaFilterState) => {
+		setNavHistory((prev) => {
+			const cur = currentNavState(prev);
+			const nextSnap: HubNavSnapshot = { ...cur, filters: nextFilters };
+			// Keep search keystrokes in-place so typing doesn't flood navigation history.
+			const onlySearchChanged =
+				cur.filters.searchQuery !== nextFilters.searchQuery &&
+				areFiltersEqual(
+					{ ...cur.filters, searchQuery: "" },
+					{ ...nextFilters, searchQuery: "" }
+				);
+			if (onlySearchChanged) {
+				return replaceNavHistory(prev, nextSnap);
+			}
+			return pushNavHistory(prev, nextSnap, areSnapshotsEqual);
+		});
+	}, []);
+
+	const handleResetFilters = useCallback(() => {
+		setNavHistory((prev) => {
+			const cur = currentNavState(prev);
+			return pushNavHistory(
+				prev,
+				{ ...cur, filters: DEFAULT_FILTER_STATE },
+				areSnapshotsEqual
+			);
+		});
+	}, []);
+
+	const handleSelectItem = useCallback((item: MediaItem) => {
+		setNavHistory((prev) => {
+			const cur = currentNavState(prev);
+			return pushNavHistory(
+				prev,
+				{ ...cur, selectedItemId: item.id },
+				areSnapshotsEqual
+			);
+		});
+	}, []);
+
+	const handleCloseDetailModal = useCallback(() => {
+		setNavHistory((prev) => {
+			const cur = currentNavState(prev);
+			if (!cur.selectedItemId) return prev;
+			// If previous history entry is the exact underlying screen without the modal, step back cleanly.
+			if (prev.index > 0) {
+				const prevSnap = prev.entries[prev.index - 1];
+				if (
+					prevSnap &&
+					prevSnap.selectedItemId === null &&
+					prevSnap.tab === cur.tab &&
+					areFiltersEqual(prevSnap.filters, cur.filters)
+				) {
+					return goBack(prev);
+				}
+			}
+			return pushNavHistory(
+				prev,
+				{ ...cur, selectedItemId: null },
+				areSnapshotsEqual
+			);
+		});
+	}, []);
+
+	const handleExploreGenre = useCallback(
+		(genre: string) => {
+			navigateTo({
+				tab: "library",
+				filters: { ...DEFAULT_FILTER_STATE, genre },
+				selectedItemId: null,
+			});
+		},
+		[navigateTo]
+	);
+
+	// Mouse side buttons (Back = 3, Forward = 4) and Alt+Left / Alt+Right keyboard navigation
+	useEffect(() => {
+		const isEventInsideHub = (target: EventTarget | null): boolean => {
+			const rootEl = rootRef.current;
+			if (!rootEl || rootEl.offsetParent === null) return false;
+			if (target instanceof Node && rootEl.contains(target)) return true;
+			return false;
+		};
+
+		const onMouseDown = (e: MouseEvent): void => {
+			if (e.button !== 3 && e.button !== 4) return;
+			if (!isEventInsideHub(e.target)) return;
+			if (
+				(e.button === 3 && (showAddModal || showImportModal || backEnabled)) ||
+				(e.button === 4 && forwardEnabled)
+			) {
+				e.preventDefault();
+				e.stopPropagation();
+			}
+		};
+
+		const onMouseUp = (e: MouseEvent): void => {
+			if (e.button !== 3 && e.button !== 4) return;
+			if (!isEventInsideHub(e.target)) return;
+
+			if (e.button === 3) {
+				if (showAddModal) {
+					e.preventDefault();
+					e.stopPropagation();
+					setShowAddModal(false);
+					return;
+				}
+				if (showImportModal) {
+					e.preventDefault();
+					e.stopPropagation();
+					setShowImportModal(false);
+					return;
+				}
+				if (backEnabled) {
+					e.preventDefault();
+					e.stopPropagation();
+					handleGoBack();
+				}
+				return;
+			}
+
+			if (e.button === 4 && forwardEnabled) {
+				e.preventDefault();
+				e.stopPropagation();
+				handleGoForward();
+			}
+		};
+
+		const onKeyDown = (e: KeyboardEvent): void => {
+			if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+			if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+			const target = e.target as HTMLElement | null;
+			if (
+				target &&
+				(target.tagName === "INPUT" ||
+					target.tagName === "TEXTAREA" ||
+					target.tagName === "SELECT" ||
+					target.isContentEditable)
+			) {
+				return;
+			}
+			const rootEl = rootRef.current;
+			if (!rootEl || rootEl.offsetParent === null) return;
+
+			if (e.key === "ArrowLeft" && backEnabled) {
+				e.preventDefault();
+				handleGoBack();
+			} else if (e.key === "ArrowRight" && forwardEnabled) {
+				e.preventDefault();
+				handleGoForward();
+			}
+		};
+
+		window.addEventListener("mousedown", onMouseDown, true);
+		window.addEventListener("mouseup", onMouseUp, true);
+		window.addEventListener("keydown", onKeyDown);
+		return () => {
+			window.removeEventListener("mousedown", onMouseDown, true);
+			window.removeEventListener("mouseup", onMouseUp, true);
+			window.removeEventListener("keydown", onKeyDown);
+		};
+	}, [
+		backEnabled,
+		forwardEnabled,
+		handleGoBack,
+		handleGoForward,
+		showAddModal,
+		showImportModal,
+	]);
 
 	useEffect(() => {
 		setViewMode(settings.defaultViewMode);
@@ -57,35 +321,126 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 		}
 	}, [initialOpenAddModal, onConsumeOpenAddModal]);
 
+	useEffect(() => {
+		if (initialOpenImportModal) {
+			setShowImportModal(true);
+			onConsumeOpenImportModal?.();
+		}
+	}, [initialOpenImportModal, onConsumeOpenImportModal]);
+
 	const refreshIndex = useCallback(() => {
 		setItems(indexVaultMedia(app, settings));
 	}, [app, settings]);
 
+	const handlePatchItem = useCallback(
+		(filePath: string, patch: Partial<MediaEditableFields>) => {
+			setItems((prev) => {
+				const idx = prev.findIndex((entry) => entry.filePath === filePath);
+				if (idx < 0) return prev;
+				const current = prev[idx];
+				const nextPoster = patch.poster !== undefined ? patch.poster : current.poster;
+				const nextBackdrop =
+					patch.backdrop !== undefined ? patch.backdrop : current.backdrop;
+				const updated: MediaItem = {
+					...current,
+					...patch,
+					watchLog: patch.watchLog ?? current.watchLog,
+					posterUrl:
+						patch.poster !== undefined
+							? nextPoster
+								? resolveVaultAssetUrl(app, nextPoster, filePath)
+								: null
+							: current.posterUrl,
+					backdropUrl:
+						patch.backdrop !== undefined
+							? nextBackdrop
+								? resolveVaultAssetUrl(app, nextBackdrop, filePath)
+								: null
+							: current.backdropUrl,
+					mtime: Date.now(),
+				};
+				const nextList = prev.slice();
+				nextList[idx] = updated;
+				return nextList;
+			});
+		},
+		[app]
+	);
+
 	useEffect(() => {
 		refreshIndex();
 
-		let timer: number | null = null;
-		const scheduleRefresh = (): void => {
-			if (timer !== null) window.clearTimeout(timer);
-			timer = window.setTimeout(() => {
-				timer = null;
+		const pendingFiles = new Set<TFile>();
+		let batchTimer: number | null = null;
+		let fullTimer: number | null = null;
+
+		const flushPendingFiles = (): void => {
+			batchTimer = null;
+			const toUpdate = Array.from(pendingFiles);
+			pendingFiles.clear();
+			if (toUpdate.length === 0) return;
+
+			// If many files changed at once (e.g. bulk import), do one clean full scan.
+			if (toUpdate.length > 25) {
+				refreshIndex();
+				return;
+			}
+
+			setItems((prev) => {
+				const byPath = new Map<string, MediaItem>();
+				for (const entry of prev) byPath.set(entry.filePath, entry);
+				let changed = false;
+
+				for (const file of toUpdate) {
+					const indexed = indexSingleVaultFile(app, file, settings);
+					if (indexed) {
+						byPath.set(file.path, indexed);
+						changed = true;
+					} else if (byPath.delete(file.path)) {
+						changed = true;
+					}
+				}
+				return changed ? Array.from(byPath.values()) : prev;
+			});
+		};
+
+		const queueSingleFile = (file: TAbstractFile): void => {
+			if (!(file instanceof TFile) || file.extension.toLowerCase() !== "md") return;
+			pendingFiles.add(file);
+			if (batchTimer !== null) window.clearTimeout(batchTimer);
+			batchTimer = window.setTimeout(flushPendingFiles, 120);
+		};
+
+		const handleDelete = (file: TAbstractFile): void => {
+			if (!(file instanceof TFile)) return;
+			setItems((prev) => {
+				const filtered = prev.filter((entry) => entry.filePath !== file.path);
+				return filtered.length === prev.length ? prev : filtered;
+			});
+		};
+
+		const scheduleFullRefresh = (): void => {
+			if (fullTimer !== null) window.clearTimeout(fullTimer);
+			fullTimer = window.setTimeout(() => {
+				fullTimer = null;
 				refreshIndex();
 			}, 250);
 		};
 
-		const refMeta = app.metadataCache.on("changed", scheduleRefresh);
-		const refCreate = app.vault.on("create", scheduleRefresh);
-		const refDelete = app.vault.on("delete", scheduleRefresh);
-		const refRename = app.vault.on("rename", scheduleRefresh);
+		const refMeta = app.metadataCache.on("changed", queueSingleFile);
+		const refCreate = app.vault.on("create", queueSingleFile);
+		const refDelete = app.vault.on("delete", handleDelete);
+		const refRename = app.vault.on("rename", scheduleFullRefresh);
 
 		return () => {
-			if (timer !== null) window.clearTimeout(timer);
+			if (batchTimer !== null) window.clearTimeout(batchTimer);
+			if (fullTimer !== null) window.clearTimeout(fullTimer);
 			app.metadataCache.offref(refMeta);
 			app.vault.offref(refCreate);
 			app.vault.offref(refDelete);
 			app.vault.offref(refRename);
 		};
-	}, [app, refreshIndex]);
+	}, [app, settings, refreshIndex]);
 
 	const filteredItems = useMemo(
 		() => filterAndSortMedia(items, filters),
@@ -122,33 +477,19 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 		[activeTheme]
 	);
 
-	const handleSelectItem = useCallback((item: MediaItem) => {
-		setSelectedItemId(item.id);
-	}, []);
-
 	const handleToggleFavorite = useCallback(
 		(item: MediaItem) => {
-			void toggleMediaFavorite(app, item.filePath, !item.favorite).then(() => {
-				refreshIndex();
-			});
+			const nextFav = !item.favorite;
+			handlePatchItem(item.filePath, { favorite: nextFav });
+			void toggleMediaFavorite(app, item.filePath, nextFav);
 		},
-		[app, refreshIndex]
+		[app, handlePatchItem]
 	);
 
-	const handleResetFilters = useCallback(() => {
-		setFilters(DEFAULT_FILTER_STATE);
-	}, []);
-
-	const handleExploreGenre = useCallback((genre: string) => {
-		setFilters({ ...DEFAULT_FILTER_STATE, genre });
-		setActiveTab("library");
-	}, []);
-
-	const hasModalOpen = Boolean(selectedItem) || showAddModal;
+	const hasModalOpen = Boolean(selectedItem) || showAddModal || showImportModal;
 	const initialAddType: ConcreteMediaType =
 		filters.type !== "all" ? filters.type : "filme";
 
-	// Phase 1 keeps toolbar clean with [Showcase | Library]; Diary & Lists arrive in Phase 3.
 	const tabs: Array<{ id: HubTab; label: string }> = [
 		{ id: "showcase", label: t("tabs.showcase") },
 		{ id: "library", label: t("tabs.library") },
@@ -156,11 +497,33 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 
 	return (
 		<div
+			ref={rootRef}
 			className={`cvh-root ${activeTheme.active ? "has-dynamic-theme" : ""} ${hasModalOpen ? "has-modal-open" : ""}`}
 			style={rootStyle}
 		>
 			<header className="cvh-toolbar">
 				<div className="cvh-toolbar-left">
+					<div className="cvh-nav-history" role="group">
+						<button
+							type="button"
+							className="cvh-nav-btn"
+							title={t("toolbar.back")}
+							disabled={!backEnabled}
+							onClick={handleGoBack}
+						>
+							<ChevronLeftIcon size={14} />
+						</button>
+						<button
+							type="button"
+							className="cvh-nav-btn"
+							title={t("toolbar.forward")}
+							disabled={!forwardEnabled}
+							onClick={handleGoForward}
+						>
+							<ChevronRightIcon size={14} />
+						</button>
+					</div>
+
 					<div className="cvh-tabs" role="tablist">
 						{tabs.map((tab) => (
 							<button
@@ -169,7 +532,7 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 								role="tab"
 								aria-selected={activeTab === tab.id}
 								className={`cvh-tab ${activeTab === tab.id ? "is-active" : ""}`}
-								onClick={() => setActiveTab(tab.id)}
+								onClick={() => handleChangeTab(tab.id)}
 							>
 								{tab.label}
 							</button>
@@ -185,12 +548,49 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 				<div className="cvh-toolbar-right">
 					<button
 						type="button"
+						className="cvh-btn-secondary cvh-btn-sm"
+						onClick={() => {
+							setShowTmdbPopover(false);
+							setShowImportModal(true);
+						}}
+					>
+						<UploadIcon size={14} />
+						<span>{t("toolbar.importLetterboxd")}</span>
+					</button>
+
+					<TmdbSyncPopover
+						app={app}
+						settings={settings}
+						items={items}
+						open={showTmdbPopover}
+						onToggle={() => setShowTmdbPopover((prev) => !prev)}
+						onClose={() => setShowTmdbPopover(false)}
+						onOpenSettings={() => onOpenSettings?.()}
+						onItemUpdated={refreshIndex}
+					/>
+
+					<button
+						type="button"
 						className="cvh-btn-primary cvh-btn-sm"
-						onClick={() => setShowAddModal(true)}
+						onClick={() => {
+							setShowTmdbPopover(false);
+							setShowAddModal(true);
+						}}
 					>
 						<PlusIcon size={14} />
 						<span>{t("toolbar.addMedia")}</span>
 					</button>
+
+					{onOpenSettings && (
+						<button
+							type="button"
+							className="cvh-icon-btn cvh-toolbar-gear-btn"
+							title={t("toolbar.settings")}
+							onClick={onOpenSettings}
+						>
+							<SettingsGearIcon size={15} />
+						</button>
+					)}
 				</div>
 			</header>
 
@@ -216,6 +616,14 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 								<PlusIcon size={15} />
 								<span>{t("empty.addFirst")}</span>
 							</button>
+							<button
+								type="button"
+								className="cvh-btn-secondary"
+								onClick={() => setShowImportModal(true)}
+							>
+								<UploadIcon size={15} />
+								<span>{t("empty.importLetterboxd")}</span>
+							</button>
 						</div>
 					</section>
 				</main>
@@ -236,7 +644,7 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 								filters={filters}
 								viewMode={viewMode}
 								ratingDisplayMode={settings.ratingDisplayMode}
-								onChangeFilters={setFilters}
+								onChangeFilters={handleChangeFilters}
 								onResetFilters={handleResetFilters}
 								onChangeViewMode={setViewMode}
 							/>
@@ -263,8 +671,9 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 					item={selectedItem}
 					allItems={items}
 					settings={settings}
-					onClose={() => setSelectedItemId(null)}
+					onClose={handleCloseDetailModal}
 					onSaved={refreshIndex}
+					onPatchItem={handlePatchItem}
 					onSelectItem={handleSelectItem}
 				/>
 			)}
@@ -275,14 +684,33 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 					settings={settings}
 					initialType={initialAddType}
 					onClose={() => setShowAddModal(false)}
+					onOpenSettings={onOpenSettings}
 					onCreated={(createdPath) => {
 						setShowAddModal(false);
 						refreshIndex();
 						window.setTimeout(() => {
 							refreshIndex();
-							setSelectedItemId(createdPath);
+							setNavHistory((prev) => {
+								const cur = currentNavState(prev);
+								return pushNavHistory(
+									prev,
+									{ ...cur, selectedItemId: createdPath },
+									areSnapshotsEqual
+								);
+							});
 						}, 350);
 					}}
+				/>
+			)}
+
+			{showImportModal && (
+				<LetterboxdImportModal
+					app={app}
+					settings={settings}
+					existingItems={items}
+					onClose={() => setShowImportModal(false)}
+					onCompleted={refreshIndex}
+					onOpenTmdbSync={() => setShowTmdbPopover(true)}
 				/>
 			)}
 		</div>
