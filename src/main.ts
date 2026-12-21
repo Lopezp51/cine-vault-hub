@@ -30,7 +30,15 @@ export default class CineVaultHubPlugin extends Plugin {
 			id: "add-media-cine-vault",
 			name: t("app.addCommand"),
 			callback: () => {
-				void this.activateView(true);
+				void this.activateView("add");
+			},
+		});
+
+		this.addCommand({
+			id: "import-letterboxd-cine-vault",
+			name: t("app.importLetterboxdCommand"),
+			callback: () => {
+				void this.activateView("import-letterboxd");
 			},
 		});
 
@@ -61,7 +69,7 @@ export default class CineVaultHubPlugin extends Plugin {
 		}
 	}
 
-	async activateView(openAddModal = false): Promise<void> {
+	async activateView(action?: "add" | "import-letterboxd"): Promise<void> {
 		const { workspace } = this.app;
 		let leaf: WorkspaceLeaf | null = workspace.getLeavesOfType(CINE_HUB_VIEW_TYPE)[0] ?? null;
 		if (!leaf) {
@@ -69,8 +77,10 @@ export default class CineVaultHubPlugin extends Plugin {
 			await leaf.setViewState({ type: CINE_HUB_VIEW_TYPE, active: true });
 		}
 		workspace.revealLeaf(leaf);
-		if (openAddModal && leaf.view instanceof CineHubView) {
+		if (action === "add" && leaf.view instanceof CineHubView) {
 			leaf.view.openAddMediaModal();
+		} else if (action === "import-letterboxd" && leaf.view instanceof CineHubView) {
+			leaf.view.openImportLetterboxdModal();
 		}
 	}
 }
