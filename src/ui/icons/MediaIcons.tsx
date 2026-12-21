@@ -1,0 +1,284 @@
+import React from "react";
+import type { MediaTypeId, WatchStatus } from "../../types/media";
+
+interface IconProps {
+	size?: number;
+	className?: string;
+}
+
+const baseSvgProps = (size: number, className?: string) => ({
+	width: size,
+	height: size,
+	viewBox: "0 0 24 24",
+	fill: "none",
+	stroke: "currentColor",
+	strokeWidth: 1.8,
+	strokeLinecap: "round" as const,
+	strokeLinejoin: "round" as const,
+	className,
+	"aria-hidden": true as const,
+});
+
+export const MediaTypeIcon: React.FC<{ type: MediaTypeId } & IconProps> = ({
+	type,
+	size = 15,
+	className,
+}) => {
+	const p = baseSvgProps(size, className);
+	switch (type) {
+		case "all":
+			return (
+				<svg {...p}>
+					<rect x="3" y="3" width="7" height="7" rx="1.5" />
+					<rect x="14" y="3" width="7" height="7" rx="1.5" />
+					<rect x="3" y="14" width="7" height="7" rx="1.5" />
+					<rect x="14" y="14" width="7" height="7" rx="1.5" />
+				</svg>
+			);
+		case "filme":
+			return (
+				<svg {...p}>
+					<rect x="2.5" y="4.5" width="19" height="15" rx="2" />
+					<path d="M7 4.5v15M17 4.5v15M2.5 9.5h4.5M2.5 14.5h4.5M17 9.5h4.5M17 14.5h4.5" />
+				</svg>
+			);
+		case "serie":
+			return (
+				<svg {...p}>
+					<rect x="2.5" y="5.5" width="19" height="13" rx="2" />
+					<path d="M8 21h8M12 18.5V21" />
+				</svg>
+			);
+		case "anime":
+			return (
+				<svg {...p}>
+					<path d="M12 3l2.2 5.4L20 10l-4.5 3.7L17 19.5 12 16.3 7 19.5l1.5-5.8L4 10l5.8-1.6L12 3z" />
+				</svg>
+			);
+		case "minisserie":
+			return (
+				<svg {...p}>
+					<rect x="3" y="5" width="18" height="4" rx="1" />
+					<rect x="3" y="10.5" width="18" height="4" rx="1" />
+					<rect x="3" y="16" width="12" height="4" rx="1" />
+				</svg>
+			);
+		case "documentario":
+			return (
+				<svg {...p}>
+					<circle cx="12" cy="12" r="9" />
+					<path d="M3.5 9h17M3.5 15h17M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18" />
+				</svg>
+			);
+		case "curta":
+			return (
+				<svg {...p}>
+					<circle cx="12" cy="13" r="8" />
+					<path d="M12 9v4l2.5 2M9.5 2.5h5" />
+				</svg>
+			);
+	}
+};
+
+export const StatusIcon: React.FC<{ status: WatchStatus } & IconProps> = ({
+	status,
+	size = 13,
+	className,
+}) => {
+	const p = baseSvgProps(size, className);
+	switch (status) {
+		case "Assistindo":
+			return (
+				<svg {...p}>
+					<polygon points="7 5 19 12 7 19 7 5" fill="currentColor" stroke="none" />
+				</svg>
+			);
+		case "Assistido":
+			return (
+				<svg {...p}>
+					<polyline points="20 6 9 17 4 12" />
+				</svg>
+			);
+		case "Watchlist":
+			return (
+				<svg {...p}>
+					<path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z" />
+				</svg>
+			);
+		case "Em Dia":
+			return (
+				<svg {...p}>
+					<circle cx="12" cy="12" r="9" />
+					<polyline points="12 7 12 12 15.5 14" />
+				</svg>
+			);
+		case "Pausado":
+			return (
+				<svg {...p}>
+					<rect x="6" y="4" width="4" height="16" rx="1" />
+					<rect x="14" y="4" width="4" height="16" rx="1" />
+				</svg>
+			);
+		case "Abandonado":
+			return (
+				<svg {...p}>
+					<line x1="6" y1="6" x2="18" y2="18" />
+					<line x1="18" y1="6" x2="6" y2="18" />
+				</svg>
+			);
+		case "Biblioteca":
+			return (
+				<svg {...p}>
+					<path d="M4 19.5V5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v14a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19.5z" />
+					<path d="M8 4v17M12 8h4M12 12h4" />
+				</svg>
+			);
+	}
+};
+
+export const HeartIcon: React.FC<{ filled?: boolean } & IconProps> = ({
+	filled = false,
+	size = 14,
+	className,
+}) => (
+	<svg
+		{...baseSvgProps(size, className)}
+		fill={filled ? "currentColor" : "none"}
+	>
+		<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+	</svg>
+);
+
+export const PlusIcon: React.FC<IconProps> = ({ size = 15, className }) => (
+	<svg {...baseSvgProps(size, className)}>
+		<line x1="12" y1="5" x2="12" y2="19" />
+		<line x1="5" y1="12" x2="19" y2="12" />
+	</svg>
+);
+
+export const ShuffleIcon: React.FC<IconProps> = ({ size = 15, className }) => (
+	<svg {...baseSvgProps(size, className)}>
+		<polyline points="16 3 21 3 21 8" />
+		<line x1="4" y1="20" x2="21" y2="3" />
+		<polyline points="21 16 21 21 16 21" />
+		<line x1="15" y1="15" x2="21" y2="21" />
+		<line x1="4" y1="4" x2="9" y2="9" />
+	</svg>
+);
+
+export const SearchIcon: React.FC<IconProps> = ({ size = 15, className }) => (
+	<svg {...baseSvgProps(size, className)}>
+		<circle cx="11" cy="11" r="7.5" />
+		<line x1="20.5" y1="20.5" x2="16.4" y2="16.4" />
+	</svg>
+);
+
+export const ViewModeIcon: React.FC<{ mode: "poster" | "wide" | "compact" } & IconProps> = ({
+	mode,
+	size = 15,
+	className,
+}) => {
+	const p = baseSvgProps(size, className);
+	if (mode === "poster") {
+		return (
+			<svg {...p}>
+				<rect x="3" y="3" width="7" height="10" rx="1.2" />
+				<rect x="14" y="3" width="7" height="10" rx="1.2" />
+				<rect x="3" y="16" width="7" height="5" rx="1.2" />
+				<rect x="14" y="16" width="7" height="5" rx="1.2" />
+			</svg>
+		);
+	}
+	if (mode === "wide") {
+		return (
+			<svg {...p}>
+				<rect x="3" y="4" width="18" height="6.5" rx="1.5" />
+				<rect x="3" y="13.5" width="18" height="6.5" rx="1.5" />
+			</svg>
+		);
+	}
+	return (
+		<svg {...p}>
+			<line x1="4" y1="6" x2="20" y2="6" />
+			<line x1="4" y1="12" x2="20" y2="12" />
+			<line x1="4" y1="18" x2="20" y2="18" />
+		</svg>
+	);
+};
+
+export const DiscIcon: React.FC<IconProps> = ({ size = 13, className }) => (
+	<svg {...baseSvgProps(size, className)}>
+		<circle cx="12" cy="12" r="9" />
+		<circle cx="12" cy="12" r="2.5" />
+	</svg>
+);
+
+export const ExternalLinkIcon: React.FC<IconProps> = ({ size = 14, className }) => (
+	<svg {...baseSvgProps(size, className)}>
+		<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+		<polyline points="15 3 21 3 21 9" />
+		<line x1="10" y1="14" x2="21" y2="3" />
+	</svg>
+);
+
+export const EditIcon: React.FC<IconProps> = ({ size = 14, className }) => (
+	<svg {...baseSvgProps(size, className)}>
+		<path d="M12 20h9" />
+		<path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z" />
+	</svg>
+);
+
+export const CloseIcon: React.FC<IconProps> = ({ size = 16, className }) => (
+	<svg {...baseSvgProps(size, className)}>
+		<line x1="6" y1="6" x2="18" y2="18" />
+		<line x1="18" y1="6" x2="6" y2="18" />
+	</svg>
+);
+
+export const CanvasIcon: React.FC<IconProps> = ({ size = 14, className }) => (
+	<svg {...baseSvgProps(size, className)}>
+		<rect x="3" y="3" width="7" height="6" rx="1" />
+		<rect x="14" y="15" width="7" height="6" rx="1" />
+		<path d="M10 6h4a2 2 0 0 1 2 2v7" />
+	</svg>
+);
+
+export const NotebookIcon: React.FC<IconProps> = ({ size = 14, className }) => (
+	<svg {...baseSvgProps(size, className)}>
+		<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+		<path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+		<line x1="9" y1="7" x2="16" y2="7" />
+		<line x1="9" y1="11" x2="14" y2="11" />
+	</svg>
+);
+
+export const StarGlyphIcon: React.FC<{ fillState: "full" | "half" | "empty"; size?: number }> = ({
+	fillState,
+	size = 16,
+}) => {
+	const starPath =
+		"M12 2.5l2.92 5.91 6.53.95-4.72 4.6 1.11 6.5L12 17.38 6.16 20.46l1.11-6.5-4.72-4.6 6.53-.95L12 2.5z";
+	if (fillState === "full") {
+		return (
+			<svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+				<path d={starPath} fill="currentColor" stroke="currentColor" strokeWidth="1.2" />
+			</svg>
+		);
+	}
+	if (fillState === "empty") {
+		return (
+			<svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+				<path d={starPath} fill="none" stroke="currentColor" strokeWidth="1.5" opacity="0.45" />
+			</svg>
+		);
+	}
+	return (
+		<svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+			<path d={starPath} fill="none" stroke="currentColor" strokeWidth="1.5" opacity="0.45" />
+			<path
+				d="M12 2.5v14.88l-5.84 3.08 1.11-6.5-4.72-4.6 6.53-.95L12 2.5z"
+				fill="currentColor"
+			/>
+		</svg>
+	);
+};

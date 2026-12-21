@@ -2,6 +2,7 @@ import React from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { App, PluginSettingTab, getLanguage } from "obsidian";
 import type CineVaultHubPlugin from "../main";
+import { indexVaultMedia } from "../data/vaultIndex";
 import { SettingsApp } from "./SettingsApp";
 
 export class CineVaultSettingsTab extends PluginSettingTab {
@@ -17,10 +18,13 @@ export class CineVaultSettingsTab extends PluginSettingTab {
 		const { containerEl } = this;
 		this.cleanup();
 		containerEl.empty();
+		const indexedItems = indexVaultMedia(this.app, this.plugin.settings);
 		this.root = createRoot(containerEl);
 		this.root.render(
 			React.createElement(SettingsApp, {
 				initialSettings: this.plugin.settings,
+				indexedItems,
+				pluginVersion: this.plugin.manifest.version,
 				systemLanguage: getLanguage(),
 				onChange: async (next) => {
 					this.plugin.settings = next;

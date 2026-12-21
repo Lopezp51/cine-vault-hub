@@ -8,6 +8,7 @@ export const CINE_HUB_VIEW_TYPE = "cine-vault-hub-view";
 export class CineHubView extends ItemView {
 	private root: Root | null = null;
 	private plugin: CineVaultHubPlugin;
+	private pendingOpenAddModal = false;
 
 	constructor(leaf: WorkspaceLeaf, plugin: CineVaultHubPlugin) {
 		super(leaf);
@@ -34,10 +35,23 @@ export class CineHubView extends ItemView {
 		this.renderApp();
 	}
 
+	openAddMediaModal(): void {
+		this.pendingOpenAddModal = true;
+		this.renderApp();
+	}
+
 	renderApp(): void {
 		if (!this.root) return;
 		this.root.render(
-			<CineHubApp settings={this.plugin.settings} systemLanguage={getLanguage()} />
+			<CineHubApp
+				app={this.app}
+				settings={this.plugin.settings}
+				systemLanguage={getLanguage()}
+				initialOpenAddModal={this.pendingOpenAddModal}
+				onConsumeOpenAddModal={() => {
+					this.pendingOpenAddModal = false;
+				}}
+			/>
 		);
 	}
 

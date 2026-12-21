@@ -1,0 +1,301 @@
+import React, { useMemo, useState } from "react";
+import {
+	WATCH_STATUSES,
+	type MediaItem,
+	type MediaSortKey,
+	type MediaTypeId,
+	type RatingDisplayMode,
+	type ViewMode,
+	type WatchStatus,
+} from "../../types/media";
+import {
+	buildDockLevel1,
+	buildDockLevel2,
+	extractAvailableGenres,
+	hasActiveFilters,
+	type MediaFilterState,
+} from "../../data/filterAndSort";
+import { useI18n } from "../../i18n/react";
+import {
+	DiscIcon,
+	HeartIcon,
+	MediaTypeIcon,
+	SearchIcon,
+	ViewModeIcon,
+} from "../icons/MediaIcons";
+
+export interface FilterBarProps {
+	allItems: MediaItem[];
+	filteredCount: number;
+	filters: MediaFilterState;
+	viewMode: ViewMode;
+	ratingDisplayMode: RatingDisplayMode;
+	onChangeFilters: (next: MediaFilterState) => void;
+	onResetFilters: () => void;
+	onChangeViewMode: (next: ViewMode) => void;
+}
+
+export const FilterBar: React.FC<FilterBarProps> = ({
+	allItems,
+	filteredCount,
+	filters,
+	viewMode,
+	ratingDisplayMode,
+	onChangeFilters,
+	onResetFilters,
+	onChangeViewMode,
+}) => {
+	const { t, mediaTypeLabel, statusLabel } = useI18n();
+	const [showEmptyTypes, setShowEmptyTypes] = useState(false);
+	const [showEmptySources, setShowEmptySources] = useState(false);
+
+	const level1 = useMemo(() => buildDockLevel1(allItems), [allItems]);
+	const level2 = useMemo(
+		() => buildDockLevel2(allItems, filters.type),
+		[allItems, filters.type]
+	);
+	const genres = useMemo(() => extractAvailableGenres(allItems), [allItems]);
+	const active = hasActiveFilters(filters);
+
+	const visibleTypes = showEmptyTypes ? level1.all : level1.nonEmpty;
+	const visibleSources = showEmptySources
+		? [...level2.nonEmpty, ...level2.empty]
+		: level2.nonEmpty;
+
+	const update = <K extends keyof MediaFilterState>(key: K, value: MediaFilterState[K]): void => {
+		onChangeFilters({ ...filters, [key]: value });
+	};
+
+	const selectType = (nextType: MediaTypeId): void => {
+		onChangeFilters({
+			...filters,
+			type: nextType,
+			source: null,
+		});
+	};
+
+	return (
+		<section className="cvh-filter-shell">
+			{/* Level 1 Dock: Media Types */}
+			<div className="cvh-dock-row cvh-dock-level1" role="group">
+				<button
+					type="button"
+					className={`cvh-dock-pill ${filters.type === "all" ? "is-active" : ""}`}
+					onClick={() => selectType("all")}
+				>
+					<MediaTypeIcon type="all" size={14} />
+					<span>{mediaTypeLabel("all")}</span>
+					<span className="cvh-dock-count">{level1.total}</span>
+				</button>
+
+				{visibleTypes.map((entry) => (
+					<button
+						key={entry.id}
+						type="button"
+						className={`cvh-dock-pill ${filters.type === entry.id ? "is-active" : ""} ${entry.count === 0 ? "is-empty" : ""}`}
+						onClick={() => selectType(entry.id)}
+					>
+						<MediaTypeIcon type={entry.id} size={14} />
+						<span>{mediaTypeLabel(entry.id)}</span>
+						<span className="cvh-dock-count">{entry.count}</span>
+					</button>
+				))}
+
+				{level1.empty.length > 0 && (
+					<button
+						type="button"
+						className="cvh-dock-reveal"
+						onClick={() => setShowEmptyTypes((v) => !v)}
+					>
+						{showEmptyTypes
+							? t("dock.hideEmpty")
+							: t("dock.revealMore", { count: level1.empty.length })}
+					</button>
+				)}
+			</div>
+
+			{/* Level 2 Dock: Streaming Services & Physical Media */}
+			{(visibleSources.length > 0 || level2.empty.length > 0) && (
+				<div className="cvh-dock-row cvh-dock-level2">
+					<button
+						type="button"
+						className={`cvh-dock-subpill ${filters.source === null ? "is-active" : ""}`}
+						onClick={() => update("source", null)}
+					>
+						{t("dock.allSources")}
+					</button>
+
+					{visibleSources.map((src) => (
+						<button
+							key={src.key}
+							type="button"
+							className={`cvh-dock-subpill ${filters.source === src.key ? "is-active" : ""} ${src.count === 0 ? "is-empty" : ""}`}
+							onClick={() =>
+								update("source", filters.source === src.key ? null : src.key)
+							}
+						>
+							{src.kind === "format" && <DiscIcon size={12} />}
+							<span>{src.label}</span>
+							<span className="cvh-dock-count">{src.count}</span>
+						</button>
+					))}
+
+					{level2.empty.length > 0 && (
+						<button
+							type="button"
+							className="cvh-dock-reveal"
+							onClick={() => setShowEmptySources((v) => !v)}
+						>
+							{showEmptySources
+								? t("dock.hideEmpty")
+								: t("dock.revealMore", { count: level2.empty.length })}
+						</button>
+					)}
+				</div>
+			)}
+
+			{/* Controls row: search, filters, sort, view modes */}
+			<div className="cvh-controls-row">
+				<div className="cvh-search-box">
+					<SearchIcon size={14} className="cvh-search-icon" />
+					<input
+						type="search"
+						value={filters.searchQuery}
+						placeholder={t("filters.searchPlaceholder")}
+						onChange={(e) => update("searchQuery", e.target.value)}
+						className="cvh-search-input"
+					/>
+				</div>
+
+				<div className="cvh-filter-selects">
+					<select
+						className="dropdown cvh-select"
+						value={filters.status}
+						onChange={(e) =>
+							update("status", e.target.value as WatchStatus | "all")
+						}
+					>
+						<option value="all">{t("filters.allStatuses")}</option>
+						{WATCH_STATUSES.map((st) => (
+							<option key={st} value={st}>
+								{statusLabel(st)}
+							</option>
+						))}
+					</select>
+
+					{genres.length > 0 && (
+						<select
+							className="dropdown cvh-select"
+							value={filters.genre}
+							onChange={(e) => update("genre", e.target.value)}
+						>
+							<option value="all">{t("filters.allGenres")}</option>
+							{genres.map((g) => (
+								<option key={g} value={g}>
+									{g}
+								</option>
+							))}
+						</select>
+					)}
+
+					<select
+						className="dropdown cvh-select"
+						value={filters.minRating}
+						onChange={(e) => update("minRating", Number(e.target.value))}
+					>
+						<option value={0}>{t("filters.anyRating")}</option>
+						{ratingDisplayMode === "stars" ? (
+							<>
+								<option value={9}>4.5★+</option>
+								<option value={8}>4★+</option>
+								<option value={7}>3.5★+</option>
+								<option value={6}>3★+</option>
+							</>
+						) : ratingDisplayMode === "ten" ? (
+							<>
+								<option value={9}>9+</option>
+								<option value={8}>8+</option>
+								<option value={7}>7+</option>
+								<option value={6}>6+</option>
+							</>
+						) : (
+							<>
+								<option value={9}>4.5★+ (9+)</option>
+								<option value={8}>4★+ (8+)</option>
+								<option value={7}>3.5★+ (7+)</option>
+								<option value={6}>3★+ (6+)</option>
+							</>
+						)}
+					</select>
+
+					<button
+						type="button"
+						className={`cvh-toggle-chip ${filters.onlyFavorites ? "is-fav-active" : ""}`}
+						onClick={() => update("onlyFavorites", !filters.onlyFavorites)}
+					>
+						<HeartIcon filled={filters.onlyFavorites} size={13} />
+						<span>{t("filters.favoritesOnly")}</span>
+					</button>
+
+					<button
+						type="button"
+						className={`cvh-toggle-chip ${filters.onlyOwned ? "is-active" : ""}`}
+						onClick={() => update("onlyOwned", !filters.onlyOwned)}
+					>
+						<DiscIcon size={13} />
+						<span>{t("filters.ownedOnly")}</span>
+					</button>
+				</div>
+
+				<div className="cvh-controls-right">
+					<select
+						className="dropdown cvh-select"
+						aria-label={t("sort.label")}
+						value={filters.sortBy}
+						onChange={(e) => update("sortBy", e.target.value as MediaSortKey)}
+					>
+						<option value="recent">{t("sort.recent")}</option>
+						<option value="title">{t("sort.title")}</option>
+						<option value="year_desc">{t("sort.year_desc")}</option>
+						<option value="year_asc">{t("sort.year_asc")}</option>
+						<option value="rating_desc">{t("sort.rating_desc")}</option>
+						<option value="last_watched">{t("sort.last_watched")}</option>
+						<option value="rewatches">{t("sort.rewatches")}</option>
+					</select>
+
+					<div className="cvh-view-switcher" role="group">
+						{(["poster", "wide", "compact"] as const).map((mode) => (
+							<button
+								key={mode}
+								type="button"
+								className={`cvh-icon-btn ${viewMode === mode ? "is-active" : ""}`}
+								title={t(`view.${mode}`)}
+								onClick={() => onChangeViewMode(mode)}
+							>
+								<ViewModeIcon mode={mode} size={15} />
+							</button>
+						))}
+					</div>
+				</div>
+			</div>
+
+			{active && (
+				<div className="cvh-active-bar">
+					<span className="cvh-muted">
+						{t("toolbar.filteredItems", {
+							shown: filteredCount,
+							total: allItems.length,
+						})}
+					</span>
+					<button
+						type="button"
+						className="cvh-btn-ghost cvh-btn-xs"
+						onClick={onResetFilters}
+					>
+						{t("filters.clearAll")}
+					</button>
+				</div>
+			)}
+		</section>
+	);
+};
