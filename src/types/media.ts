@@ -11,6 +11,15 @@ export type MediaTypeId =
 
 export type ConcreteMediaType = Exclude<MediaTypeId, "all">;
 
+export const CONCRETE_MEDIA_TYPES: readonly ConcreteMediaType[] = [
+	"filme",
+	"serie",
+	"anime",
+	"minisserie",
+	"documentario",
+	"curta",
+] as const;
+
 export type WatchStatus =
 	| "Assistindo"
 	| "Assistido"
@@ -19,6 +28,16 @@ export type WatchStatus =
 	| "Pausado"
 	| "Abandonado"
 	| "Biblioteca";
+
+export const WATCH_STATUSES: readonly WatchStatus[] = [
+	"Assistindo",
+	"Assistido",
+	"Watchlist",
+	"Em Dia",
+	"Pausado",
+	"Abandonado",
+	"Biblioteca",
+] as const;
 
 export type MediaFormat =
 	| "Streaming"
@@ -29,11 +48,54 @@ export type MediaFormat =
 	| "Steelbook"
 	| "Boxset";
 
+export const MEDIA_FORMATS: readonly MediaFormat[] = [
+	"Streaming",
+	"Digital",
+	"DVD",
+	"Blu-ray",
+	"4K UHD",
+	"Steelbook",
+	"Boxset",
+] as const;
+
 export type RatingDisplayMode = "stars" | "ten" | "both";
 
 export type ViewMode = "poster" | "wide" | "compact";
 
 export type HubTab = "showcase" | "library" | "diary" | "lists";
+
+export type MediaSortKey =
+	| "recent"
+	| "title"
+	| "year_desc"
+	| "year_asc"
+	| "rating_desc"
+	| "last_watched"
+	| "rewatches";
+
+export type CardGridSizingMode = "width" | "columns";
+
+export type SettingsLayoutMode = "tabs" | "list";
+
+export interface CardBadgeVisibility {
+	showStatus: boolean;
+	showRating: boolean;
+	showYear: boolean;
+	showType: boolean;
+	showFavorite: boolean;
+	showProgress: boolean;
+	showOwnedFormat: boolean;
+}
+
+export const DEFAULT_CARD_BADGES: CardBadgeVisibility = {
+	showStatus: true,
+	showRating: true,
+	showYear: true,
+	showType: true,
+	showFavorite: true,
+	showProgress: true,
+	showOwnedFormat: true,
+};
 
 export interface WatchLogEntry {
 	date: string;
@@ -49,6 +111,8 @@ export interface MediaItem {
 	type: ConcreteMediaType;
 	title: string;
 	originalTitle?: string;
+	tagline?: string;
+	overview?: string;
 	year?: number;
 	status: WatchStatus;
 	favorite: boolean;
@@ -90,6 +154,57 @@ export interface MediaItem {
 	letterboxdUri?: string;
 	poster?: string;
 	backdrop?: string;
+	posterUrl?: string | null;
+	backdropUrl?: string | null;
+	tags: string[];
+	notebookEnabled: boolean;
+
+	// File timestamps (ms) for sorting
+	mtime: number;
+	ctime: number;
+}
+
+export interface MediaEditableFields {
+	type: ConcreteMediaType;
+	title: string;
+	originalTitle?: string;
+	tagline?: string;
+	overview?: string;
+	year?: number;
+	status: WatchStatus;
+	favorite: boolean;
+	rating?: number;
+	genres: string[];
+	directors: string[];
+	cast: string[];
+	runtimeMin?: number;
+	franchise?: string;
+
+	seasonsTotal?: number;
+	seasonsWatched?: number;
+	episodesTotal?: number;
+	episodesWatched?: number;
+	currentSeason?: number;
+	currentEpisode?: number;
+
+	watchCount: number;
+	firstWatched?: string;
+	lastWatched?: string;
+
+	owned: boolean;
+	mediaFormat?: MediaFormat;
+	edition?: string;
+	purchaseDate?: string;
+	pricePaid?: number;
+	priceOriginal?: number;
+	store?: string;
+	streamingServices: string[];
+
+	tmdbId?: number;
+	imdbId?: string;
+	letterboxdUri?: string;
+	poster?: string;
+	backdrop?: string;
 	tags: string[];
 	notebookEnabled: boolean;
 }
@@ -99,7 +214,14 @@ export interface CineVaultSettings {
 	currency: CurrencyPreference;
 	ratingDisplayMode: RatingDisplayMode;
 	dynamicThemeEnabled: boolean;
+	liveNotebookFeatureEnabled: boolean;
 	defaultViewMode: ViewMode;
+	cardSizingMode: CardGridSizingMode;
+	cardWidthPx: number;
+	gridColumns: number;
+	cardBadges: CardBadgeVisibility;
+	settingsLayoutMode: SettingsLayoutMode;
+	organizeByDecade: boolean;
 	moviesFolder: string;
 	seriesFolder: string;
 	animeFolder: string;
@@ -113,9 +235,16 @@ export interface CineVaultSettings {
 export const DEFAULT_SETTINGS: CineVaultSettings = {
 	language: "auto",
 	currency: "auto",
-	ratingDisplayMode: "both",
+	ratingDisplayMode: "stars",
 	dynamicThemeEnabled: true,
+	liveNotebookFeatureEnabled: false,
 	defaultViewMode: "poster",
+	cardSizingMode: "width",
+	cardWidthPx: 185,
+	gridColumns: 5,
+	cardBadges: { ...DEFAULT_CARD_BADGES },
+	settingsLayoutMode: "tabs",
+	organizeByDecade: false,
 	moviesFolder: "Filmes",
 	seriesFolder: "Series",
 	animeFolder: "Animes",
@@ -125,3 +254,7 @@ export const DEFAULT_SETTINGS: CineVaultSettings = {
 	tmdbLanguage: "pt-BR",
 	tmdbRegion: "BR",
 };
+
+export function isEpisodicType(type: ConcreteMediaType): boolean {
+	return type === "serie" || type === "anime" || type === "minisserie";
+}

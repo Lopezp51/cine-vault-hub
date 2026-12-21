@@ -60,3 +60,22 @@ export function formatRating(
 	if (mode === "stars") return starLabel;
 	return `${formatStarGlyphs(safe)} · ${tenLabel}`;
 }
+
+/**
+ * Formats an average canonical 0..10 rating with 1-decimal precision (without snapping to 0.5).
+ */
+export function formatAverageRating(
+	avgTen: number | undefined | null,
+	mode: RatingDisplayMode = "stars"
+): string {
+	if (typeof avgTen !== "number" || !Number.isFinite(avgTen) || avgTen <= 0) return "—";
+	const clampedTen = Math.min(10, Math.max(0, avgTen));
+	const avgStars = Math.round((clampedTen / 2) * 10) / 10;
+	const tenFixed = Math.round(clampedTen * 10) / 10;
+	const starText = `★ ${avgStars.toFixed(1)}`;
+	const tenText = `${tenFixed.toFixed(1)}/10`;
+
+	if (mode === "ten") return tenText;
+	if (mode === "stars") return starText;
+	return `${starText} · ${tenText}`;
+}
