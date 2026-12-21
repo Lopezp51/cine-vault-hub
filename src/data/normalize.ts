@@ -214,7 +214,9 @@ export function normalizeMediaItem(
 		directors: asStringArray(firstDefined(fm, ["directors", "diretores", "director", "diretor"])),
 		cast: asStringArray(firstDefined(fm, ["cast", "elenco"])),
 		runtimeMin: asNumber(firstDefined(fm, ["runtime_min", "duracao_min", "runtime"])),
-		franchise: asString(firstDefined(fm, ["franchise", "franquia", "collection", "saga"])),
+		franchise: asString(firstDefined(fm, ["franchise", "franquia", "collection", "saga"]))
+			?.replace(/[:\-–—\s]+$/, "")
+			.trim() || undefined,
 
 		seasonsTotal: asNumber(firstDefined(fm, ["seasons_total", "temporadas_total"])),
 		seasonsWatched: asNumber(firstDefined(fm, ["seasons_watched", "temporadas_assistidas"])),
@@ -443,6 +445,20 @@ export function applyEditableFieldsToFrontmatter(
 		"ultimo_assistido",
 		"watched_date",
 	]);
+
+	if (fields.watchLog !== undefined) {
+		const serializedLog = fields.watchLog
+			.filter((entry) => Boolean(entry.date?.trim()))
+			.map((entry) => {
+				const rec: Record<string, unknown> = { date: entry.date.trim() };
+				const entryStars = toStars(entry.rating);
+				if (entryStars !== undefined) rec.stars = entryStars;
+				if (entry.rewatch) rec.rewatch = true;
+				if (entry.note?.trim()) rec.note = entry.note.trim();
+				return rec;
+			});
+		setOrDelete("watch_log", serializedLog, ["diario", "diary"]);
+	}
 
 	setOrDelete("owned", fields.owned ? true : undefined, ["possui", "na_estante"]);
 	setOrDelete("media_format", fields.mediaFormat, ["formato", "midia", "mídia"]);

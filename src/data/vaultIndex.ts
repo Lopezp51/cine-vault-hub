@@ -57,6 +57,39 @@ const EXCLUDED_YAML_TYPES = new Set([
 	"dashboard",
 ]);
 
+export function indexSingleVaultFile(
+	app: App,
+	file: TFile,
+	settings: CineVaultSettings
+): MediaItem | null {
+	if (file.extension.toLowerCase() !== "md") return null;
+
+	const mediaFolders = [
+		settings.moviesFolder,
+		settings.seriesFolder,
+		settings.animeFolder,
+	]
+		.map((f) => normalizePath(f.trim()))
+		.filter((f) => f.length > 0 && f !== "." && f !== "/");
+
+	const listsFolder = normalizePath(settings.listsFolder.trim());
+	if (listsFolder && isInsideFolder(file.path, listsFolder)) return null;
+
+	const inMediaFolder = mediaFolders.some((folder) => isInsideFolder(file.path, folder));
+	if (!inMediaFolder) return null;
+
+	const cache = app.metadataCache.getFileCache(file);
+	const fm = (cache?.frontmatter ?? {}) as Record<string, unknown>;
+	const rawType = typeof fm.type === "string" ? fm.type.trim().toLowerCase() : "";
+	if (rawType && EXCLUDED_YAML_TYPES.has(rawType)) return null;
+
+	return normalizeMediaItem(fm, file.path, file.basename, {
+		mtime: file.stat.mtime,
+		ctime: file.stat.ctime,
+		resolveAsset: (raw, srcPath) => resolveVaultAssetUrl(app, raw, srcPath),
+	});
+}
+
 export function indexVaultMedia(app: App, settings: CineVaultSettings): MediaItem[] {
 	const mediaFolders = [
 		settings.moviesFolder,

@@ -190,6 +190,7 @@ export interface MediaEditableFields {
 	watchCount: number;
 	firstWatched?: string;
 	lastWatched?: string;
+	watchLog?: WatchLogEntry[];
 
 	owned: boolean;
 	mediaFormat?: MediaFormat;
@@ -219,6 +220,7 @@ export interface CineVaultSettings {
 	cardSizingMode: CardGridSizingMode;
 	cardWidthPx: number;
 	gridColumns: number;
+	modalBannerHeightPx: number;
 	cardBadges: CardBadgeVisibility;
 	settingsLayoutMode: SettingsLayoutMode;
 	organizeByDecade: boolean;
@@ -230,6 +232,7 @@ export interface CineVaultSettings {
 	tmdbApiKey: string;
 	tmdbLanguage: string;
 	tmdbRegion: string;
+	downloadAssetsLocally: boolean;
 }
 
 export const DEFAULT_SETTINGS: CineVaultSettings = {
@@ -242,6 +245,7 @@ export const DEFAULT_SETTINGS: CineVaultSettings = {
 	cardSizingMode: "width",
 	cardWidthPx: 185,
 	gridColumns: 5,
+	modalBannerHeightPx: 220,
 	cardBadges: { ...DEFAULT_CARD_BADGES },
 	settingsLayoutMode: "tabs",
 	organizeByDecade: false,
@@ -253,6 +257,7 @@ export const DEFAULT_SETTINGS: CineVaultSettings = {
 	tmdbApiKey: "",
 	tmdbLanguage: "pt-BR",
 	tmdbRegion: "BR",
+	downloadAssetsLocally: true,
 };
 
 export function isEpisodicType(type: ConcreteMediaType): boolean {
