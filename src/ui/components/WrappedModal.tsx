@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { App, Notice } from "obsidian";
-import type { CineVaultSettings, MediaItem } from "../../types/media";
+import type { CineVaultSettings, MediaItem, RatingDisplayMode } from "../../types/media";
 import {
 	computeWrappedReport,
 	extractWrappedYears,
@@ -8,9 +8,10 @@ import {
 } from "../../data/wrapped";
 import { createWrappedMarkdownNote } from "../../data/mediaWriter";
 import { getLocalTodayIso } from "../../data/mediaNotebook";
-import { formatRating, formatStarGlyphs } from "../../data/rating";
+import { formatStarGlyphs } from "../../data/rating";
 import { useI18n } from "../../i18n/react";
 import {
+	CalendarIcon,
 	ChevronLeftIcon,
 	ChevronRightIcon,
 	CloseIcon,
@@ -28,6 +29,23 @@ export interface WrappedModalProps {
 	initialYear?: number | "all";
 	onClose: () => void;
 	onSelectItem: (item: MediaItem) => void;
+}
+
+function formatPreciseAvg(
+	avgRating: number | null,
+	avgStars: number | null,
+	mode: RatingDisplayMode
+): string {
+	if (avgRating === null || avgStars === null) return "—";
+	if (mode === "ten") return `${avgRating.toFixed(2)}/10`;
+	if (mode === "both") return `${avgStars.toFixed(2)}★ (${avgRating.toFixed(1)})`;
+	return `${avgStars.toFixed(2)}★`;
+}
+
+function formatHalfStarLabel(stars: number): string {
+	if (stars === 0.5) return "½";
+	if (Number.isInteger(stars)) return `${stars}★`;
+	return `${Math.floor(stars)}½`;
 }
 
 export const WrappedModal: React.FC<WrappedModalProps> = ({
@@ -78,7 +96,11 @@ export const WrappedModal: React.FC<WrappedModalProps> = ({
 	};
 
 	const handleStepNext = (): void => {
-		if (typeof selectedYear === "number" && yearIdxAsc >= 0 && yearIdxAsc < yearsAsc.length - 1) {
+		if (
+			typeof selectedYear === "number" &&
+			yearIdxAsc >= 0 &&
+			yearIdxAsc < yearsAsc.length - 1
+		) {
 			setSelectedYear(yearsAsc[yearIdxAsc + 1]);
 		}
 	};
@@ -113,16 +135,50 @@ export const WrappedModal: React.FC<WrappedModalProps> = ({
 		1,
 		...report.monthlyBreakdown.map((m) => m.sessions)
 	);
-	const maxHist = Math.max(1, ...report.ratingHistogram.map((b) => b.count));
+	const maxHalfStar = Math.max(
+		1,
+		...report.halfStarHistogram.map((b) => b.count)
+	);
 
-	const avgRatingStr =
-		report.avgRating !== null
-			? formatRating(report.avgRating, settings.ratingDisplayMode)
-			: "—";
+	const avgRatingStr = formatPreciseAvg(
+		report.avgRating,
+		report.avgStars,
+		settings.ratingDisplayMode
+	);
+
+	const deltaLabel = useMemo(() => {
+		const rawDelta =
+			settings.ratingDisplayMode === "ten"
+				? report.ratingDeltaTen
+				: report.ratingDeltaStars;
+		if (rawDelta === null) return null;
+		const suffix = settings.ratingDisplayMode === "ten" ? "" : "★";
+		if (Math.abs(rawDelta) < 0.05) return t("wrapped.kpi.vsVaultEqual");
+		if (rawDelta > 0) {
+			return t("wrapped.kpi.vsVaultAbove", {
+				delta: `${rawDelta.toFixed(2)}${suffix}`,
+			});
+		}
+		return t("wrapped.kpi.vsVaultBelow", {
+			delta: `${rawDelta.toFixed(2)}${suffix}`,
+		});
+	}, [report.ratingDeltaStars, report.ratingDeltaTen, settings.ratingDisplayMode, t]);
+
+	const hasBookends =
+		report.records.firstWatch !== null &&
+		report.records.lastWatch !== null &&
+		report.records.firstWatch.id !== report.records.lastWatch.id;
 
 	const handleOpenItem = (item: MediaItem): void => {
 		onClose();
 		onSelectItem(item);
+	};
+
+	// Dynamic chapter numbering so skipped sections never leave gaps
+	let chapterNum = 0;
+	const nextChapter = (): string => {
+		chapterNum += 1;
+		return String(chapterNum).padStart(2, "0");
 	};
 
 	return (
@@ -211,7 +267,7 @@ export const WrappedModal: React.FC<WrappedModalProps> = ({
 						</div>
 					) : (
 						<>
-							{/* Hero Banner & KPI Strip */}
+							{/* Hero Banner & Crisp Single-Line KPIs */}
 							<section
 								className="cvh-wrapped-hero"
 								style={
@@ -242,66 +298,78 @@ export const WrappedModal: React.FC<WrappedModalProps> = ({
 										<span className="cvh-kpi-label">
 											{t("wrapped.kpi.sessions")}
 										</span>
-										<strong className="cvh-kpi-value">
+										<strong className="cvh-kpi-value cvh-tnum">
 											{report.totalSessions}
 										</strong>
-										<span className="cvh-muted">
-											{report.uniqueTitles} {t("wrapped.kpi.unique").toLowerCase()}
+										<span className="cvh-kpi-sub">
+											{report.uniqueTitles}{" "}
+											{t("wrapped.kpi.unique").toLowerCase()}
 										</span>
 									</div>
+
 									<div className="cvh-wrapped-kpi">
 										<span className="cvh-kpi-label">
 											{t("wrapped.kpi.hours")}
 										</span>
-										<strong className="cvh-kpi-value">
+										<strong className="cvh-kpi-value cvh-tnum">
 											{report.totalHours}h
 										</strong>
-										<span className="cvh-muted">
+										<span className="cvh-kpi-sub">
 											{t("wrapped.daysTotal", { days: report.totalDays })}
 										</span>
 									</div>
+
 									<div className="cvh-wrapped-kpi is-cinema-kpi">
 										<span className="cvh-kpi-label">
 											{t("wrapped.kpi.cinema")}
 										</span>
-										<strong className="cvh-kpi-value">
+										<strong className="cvh-kpi-value cvh-tnum">
 											{report.cinemaTripsCount}
 										</strong>
-										<span className="cvh-muted">
-											<TicketIcon size={11} /> {t("cinema.badge")}
+										<span className="cvh-kpi-sub cvh-inline-icon-label">
+											<TicketIcon size={11} />
+											<span>{t("cinema.badge")}</span>
 										</span>
 									</div>
+
 									<div className="cvh-wrapped-kpi">
 										<span className="cvh-kpi-label">
 											{t("wrapped.kpi.avgRating")}
 										</span>
-										<strong className="cvh-kpi-value cvh-kpi-accent">
+										<strong className="cvh-kpi-value cvh-kpi-accent cvh-tnum">
 											{avgRatingStr}
 										</strong>
-										<span className="cvh-muted">
-											{report.fiveStarCount} {t("wrapped.kpi.fiveStars")}
+										<span className="cvh-kpi-sub">
+											{deltaLabel ??
+												`${report.fiveStarCount} ${t("wrapped.kpi.fiveStars")}`}
 										</span>
 									</div>
+
 									<div className="cvh-wrapped-kpi">
 										<span className="cvh-kpi-label">
 											{t("wrapped.kpi.rewatches")}
 										</span>
-										<strong className="cvh-kpi-value">
+										<strong className="cvh-kpi-value cvh-tnum">
 											{report.rewatchesCount}
 										</strong>
-										<span className="cvh-muted">
-											{report.favoritesCount} <HeartIcon filled size={10} />
+										<span className="cvh-kpi-sub cvh-inline-icon-label">
+											<HeartIcon filled size={10} />
+											<span>
+												{report.favoritesCount} · {report.fiveStarCount}{" "}
+												5★
+											</span>
 										</span>
 									</div>
+
 									{report.totalSpent > 0 && (
 										<div className="cvh-wrapped-kpi">
 											<span className="cvh-kpi-label">
 												{t("wrapped.kpi.spent")}
 											</span>
-											<strong className="cvh-kpi-value">
+											<strong className="cvh-kpi-value cvh-tnum">
 												{formatMoney(report.totalSpent)}
 											</strong>
-											<span className="cvh-muted">
+											<span className="cvh-kpi-sub">
 												{report.purchasesCount}×
 											</span>
 										</div>
@@ -309,11 +377,11 @@ export const WrappedModal: React.FC<WrappedModalProps> = ({
 								</div>
 							</section>
 
-							{/* Row 1 (Left Narrative / Right Visual): Top 5 Podium */}
+							{/* Chapter: Top 5 Podium */}
 							{report.topRated.length > 0 && (
 								<section className="cvh-wrapped-row">
 									<div className="cvh-wrapped-story">
-										<span className="cvh-panel-kicker">01</span>
+										<span className="cvh-panel-kicker">{nextChapter()}</span>
 										<h3>{t("wrapped.section.podium")}</h3>
 										<p className="cvh-muted">
 											{t("wrapped.section.podiumDesc")}
@@ -324,7 +392,7 @@ export const WrappedModal: React.FC<WrappedModalProps> = ({
 											{report.topRated.map((item, idx) => (
 												<article
 													key={item.id}
-													className={`cvh-wrapped-podium-card ${idx === 0 ? "is-first" : ""}`}
+													className={`cvh-wrapped-podium-card ${idx === 0 ? "is-first" : idx === 1 ? "is-second" : idx === 2 ? "is-third" : ""}`}
 													role="button"
 													tabIndex={0}
 													onClick={() => handleOpenItem(item)}
@@ -369,17 +437,19 @@ export const WrappedModal: React.FC<WrappedModalProps> = ({
 								</section>
 							)}
 
-							{/* Row 2 (Reversed — Visual Left / Story Right): Theater Trips */}
+							{/* Chapter (Reversed): Big Screen — Wide Cinema Ticket Showcase */}
 							<section className="cvh-wrapped-row is-reverse">
 								<div className="cvh-wrapped-story">
-									<span className="cvh-panel-kicker">02</span>
+									<span className="cvh-panel-kicker">{nextChapter()}</span>
 									<h3>{t("wrapped.section.cinema")}</h3>
 									<p className="cvh-muted">
-										{report.cinemaTripsCount > 0
-											? t("wrapped.section.cinemaDesc", {
-													count: report.cinemaTripsCount,
-												})
-											: t("wrapped.section.cinemaEmpty")}
+										{report.cinemaTripsCount === 0
+											? t("wrapped.section.cinemaEmpty")
+											: report.cinemaTripsCount === 1
+												? t("wrapped.section.cinemaDescOne")
+												: t("wrapped.section.cinemaDesc", {
+														count: report.cinemaTripsCount,
+													})}
 									</p>
 								</div>
 								<div className="cvh-wrapped-visual">
@@ -387,6 +457,79 @@ export const WrappedModal: React.FC<WrappedModalProps> = ({
 										<div className="cvh-muted-box">
 											<TicketIcon size={18} />
 											<span>{t("wrapped.section.cinemaEmpty")}</span>
+										</div>
+									) : report.cinemaTrips.length <= 2 ? (
+										/* Wide Editorial Cinema Ticket(s) — zero empty void! */
+										<div
+											className={`cvh-wrapped-cinema-wide-grid ${report.cinemaTrips.length === 1 ? "is-single" : ""}`}
+										>
+											{report.cinemaTrips.map((trip, idx) => (
+												<button
+													key={`${trip.item.id}-${trip.date}-${idx}`}
+													type="button"
+													className="cvh-cinema-wide-ticket"
+													style={
+														trip.item.backdropUrl
+															? {
+																	backgroundImage: `linear-gradient(95deg, rgba(19, 15, 29, 0.94) 0%, rgba(19, 15, 29, 0.84) 55%, rgba(19, 15, 29, 0.62) 100%), url("${trip.item.backdropUrl}")`,
+																}
+															: undefined
+													}
+													onClick={() => handleOpenItem(trip.item)}
+												>
+													<div className="cvh-cinema-wide-poster">
+														{trip.item.posterUrl ? (
+															<img
+																src={trip.item.posterUrl}
+																alt={trip.item.title}
+																loading="lazy"
+															/>
+														) : (
+															<TicketIcon size={20} />
+														)}
+													</div>
+													<div className="cvh-cinema-wide-body">
+														<div className="cvh-cinema-wide-badges">
+															<span className="cvh-pill cvh-pill-cinema">
+																<TicketIcon size={11} />
+																<span>
+																	{trip.format ||
+																		t("cinema.badge")}
+																</span>
+															</span>
+															{trip.date && (
+																<span className="cvh-muted cvh-tnum">
+																	{trip.date}
+																</span>
+															)}
+															{trip.venue && (
+																<span className="cvh-muted">
+																	· {trip.venue}
+																</span>
+															)}
+														</div>
+														<strong className="cvh-cinema-wide-title">
+															{trip.item.title}
+														</strong>
+														{trip.rating !== undefined && (
+															<span className="cvh-poster-stars">
+																{formatStarGlyphs(trip.rating)}
+															</span>
+														)}
+														{trip.note && (
+															<span className="cvh-cinema-wide-note">
+																“{trip.note}”
+															</span>
+														)}
+													</div>
+													<div className="cvh-cinema-ticket-stub">
+														<TicketIcon size={16} />
+														<span className="cvh-tnum">
+															{trip.item.year ?? ""}
+														</span>
+													</div>
+												</button>
+											))}
 										</div>
 									) : (
 										<div className="cvh-wrapped-cinema-grid">
@@ -428,10 +571,10 @@ export const WrappedModal: React.FC<WrappedModalProps> = ({
 								</div>
 							</section>
 
-							{/* Row 3 (Left Story / Right Visual): Monthly Timeline */}
+							{/* Chapter: Aligned 12-Month Rhythm + Cinema Dots */}
 							<section className="cvh-wrapped-row">
 								<div className="cvh-wrapped-story">
-									<span className="cvh-panel-kicker">03</span>
+									<span className="cvh-panel-kicker">{nextChapter()}</span>
 									<h3>{t("wrapped.section.monthly")}</h3>
 									<p className="cvh-muted">
 										{t("wrapped.section.monthlyDesc")}
@@ -445,12 +588,12 @@ export const WrappedModal: React.FC<WrappedModalProps> = ({
 											);
 											return (
 												<div key={m.month} className="cvh-wrapped-month-col">
-													<span className="cvh-wrapped-month-count">
+													<span className="cvh-wrapped-month-count cvh-tnum">
 														{m.sessions > 0 ? m.sessions : ""}
 													</span>
 													<div className="cvh-wrapped-month-track">
 														<div
-															className="cvh-wrapped-month-fill"
+															className={`cvh-wrapped-month-fill ${m.cinemaSessions > 0 ? "has-cinema" : ""}`}
 															style={{
 																height: `${m.sessions > 0 ? Math.max(12, pct) : 3}%`,
 															}}
@@ -458,23 +601,33 @@ export const WrappedModal: React.FC<WrappedModalProps> = ({
 													</div>
 													<span className="cvh-wrapped-month-label">
 														{m.label}
-													</span>
-													{m.highlightItem?.posterUrl && (
-														<button
-															type="button"
-															className="cvh-wrapped-month-mini"
-															title={m.highlightItem.title}
-															onClick={() =>
-																handleOpenItem(m.highlightItem!)
-															}
-														>
-															<img
-																src={m.highlightItem.posterUrl}
-																alt={m.highlightItem.title}
-																loading="lazy"
+														{m.cinemaSessions > 0 && (
+															<span
+																className="cvh-month-cinema-dot"
+																title={t("cinema.badge")}
 															/>
-														</button>
-													)}
+														)}
+													</span>
+													<div className="cvh-wrapped-month-poster-slot">
+														{m.highlightItem?.posterUrl ? (
+															<button
+																type="button"
+																className="cvh-wrapped-month-mini"
+																title={m.highlightItem.title}
+																onClick={() =>
+																	handleOpenItem(m.highlightItem!)
+																}
+															>
+																<img
+																	src={m.highlightItem.posterUrl}
+																	alt={m.highlightItem.title}
+																	loading="lazy"
+																/>
+															</button>
+														) : (
+															<span className="cvh-wrapped-month-dot" />
+														)}
+													</div>
 												</div>
 											);
 										})}
@@ -482,10 +635,75 @@ export const WrappedModal: React.FC<WrappedModalProps> = ({
 								</div>
 							</section>
 
-							{/* Row 4 (Reversed): Genre & Decade DNA */}
-							<section className="cvh-wrapped-row is-reverse">
+							{/* Chapter (Reversed): Opening & Closing Bookends (Letterboxd style!) */}
+							{hasBookends && (
+								<section className="cvh-wrapped-row is-reverse">
+									<div className="cvh-wrapped-story">
+										<span className="cvh-panel-kicker">{nextChapter()}</span>
+										<h3>{t("wrapped.section.bookends")}</h3>
+										<p className="cvh-muted">
+											{t("wrapped.section.bookendsDesc")}
+										</p>
+									</div>
+									<div className="cvh-wrapped-visual">
+										<div className="cvh-bookends-grid">
+											{[
+												{
+													label: t("wrapped.bookends.opened"),
+													entry: report.records.firstWatch!,
+												},
+												{
+													label: t("wrapped.bookends.closed"),
+													entry: report.records.lastWatch!,
+												},
+											].map((bk) => (
+												<button
+													key={bk.label}
+													type="button"
+													className="cvh-bookend-card"
+													onClick={() => handleOpenItem(bk.entry.item)}
+												>
+													<div className="cvh-bookend-poster">
+														{bk.entry.item.posterUrl ? (
+															<img
+																src={bk.entry.item.posterUrl}
+																alt={bk.entry.item.title}
+																loading="lazy"
+															/>
+														) : (
+															<CalendarIcon size={18} />
+														)}
+													</div>
+													<div className="cvh-bookend-meta">
+														<span className="cvh-panel-kicker">
+															{bk.label}
+														</span>
+														<strong>{bk.entry.item.title}</strong>
+														<span className="cvh-muted cvh-tnum">
+															{bk.entry.date}
+															{bk.entry.item.year
+																? ` · ${bk.entry.item.year}`
+																: ""}
+														</span>
+														{bk.entry.rating !== undefined && (
+															<span className="cvh-poster-stars">
+																{formatStarGlyphs(bk.entry.rating)}
+															</span>
+														)}
+													</div>
+												</button>
+											))}
+										</div>
+									</div>
+								</section>
+							)}
+
+							{/* Chapter: Genre & Decade DNA */}
+							<section
+								className={`cvh-wrapped-row ${hasBookends ? "" : "is-reverse"}`}
+							>
 								<div className="cvh-wrapped-story">
-									<span className="cvh-panel-kicker">04</span>
+									<span className="cvh-panel-kicker">{nextChapter()}</span>
 									<h3>{t("wrapped.section.taste")}</h3>
 									<p className="cvh-muted">
 										{t("wrapped.section.tasteDesc")}
@@ -501,7 +719,7 @@ export const WrappedModal: React.FC<WrappedModalProps> = ({
 												<div key={g.name} className="cvh-rank-bar-item">
 													<div className="cvh-rank-bar-row">
 														<span>{g.name}</span>
-														<span className="cvh-muted">
+														<span className="cvh-muted cvh-tnum">
 															{g.count} ({g.pct}%)
 														</span>
 													</div>
@@ -527,7 +745,7 @@ export const WrappedModal: React.FC<WrappedModalProps> = ({
 												<div key={d.name} className="cvh-rank-bar-item">
 													<div className="cvh-rank-bar-row">
 														<span>{d.name}</span>
-														<span className="cvh-muted">
+														<span className="cvh-muted cvh-tnum">
 															{d.count} ({d.pct}%)
 														</span>
 													</div>
@@ -546,72 +764,133 @@ export const WrappedModal: React.FC<WrappedModalProps> = ({
 								</div>
 							</section>
 
-							{/* Row 5: Directors, Cast & Star Distribution */}
-							<section className="cvh-wrapped-row">
+							{/* Chapter: Directors, Cast (with mini-posters) & 10-Bar Letterboxd Histogram */}
+							<section
+								className={`cvh-wrapped-row ${hasBookends ? "is-reverse" : ""}`}
+							>
 								<div className="cvh-wrapped-story">
-									<span className="cvh-panel-kicker">05</span>
+									<span className="cvh-panel-kicker">{nextChapter()}</span>
 									<h3>{t("wrapped.section.creators")}</h3>
 									<p className="cvh-muted">
 										{t("wrapped.section.creatorsDesc")}
 									</p>
 								</div>
-								<div className="cvh-wrapped-visual cvh-wrapped-split-cards">
-									<div className="cvh-panel-box">
-										<span className="cvh-panel-kicker">
-											{t("diary.sidebar.topDirectors")}
-										</span>
-										<div className="cvh-sidebar-list">
-											{report.topDirectors.map((d, idx) => (
-												<div
-													key={d.name}
-													className="cvh-sidebar-list-row"
-												>
-													<span className="cvh-sidebar-rank">
-														#{idx + 1}
-													</span>
-													<span className="cvh-sidebar-name">
-														{d.name}
-													</span>
-													<span className="cvh-badge">{d.count}</span>
-												</div>
-											))}
-										</div>
-										{report.topCast.length > 0 && (
-											<div className="cvh-chip-list cvh-wrapped-cast-chips">
-												{report.topCast.map((c) => (
-													<span key={c.name} className="cvh-genre-tag">
-														{c.name} ({c.count})
-													</span>
+								<div className="cvh-wrapped-visual cvh-wrapped-creators-stack">
+									<div className="cvh-wrapped-split-cards">
+										<div className="cvh-panel-box">
+											<span className="cvh-panel-kicker">
+												{t("diary.sidebar.topDirectors")}
+											</span>
+											<div className="cvh-people-list">
+												{report.topDirectors.map((d, idx) => (
+													<div
+														key={d.name}
+														className="cvh-wrapped-person-row"
+													>
+														<span className="cvh-person-rank cvh-tnum">
+															#{idx + 1}
+														</span>
+														<div className="cvh-person-main">
+															<span className="cvh-person-name">
+																{d.name}
+															</span>
+															<span className="cvh-person-sub cvh-tnum">
+																{d.count}×
+															</span>
+														</div>
+														<div className="cvh-mini-poster-stack">
+															{(d.sampleItems ?? []).map((sample) =>
+																sample.posterUrl ? (
+																	<img
+																		key={sample.id}
+																		src={sample.posterUrl}
+																		alt={sample.title}
+																		title={sample.title}
+																		loading="lazy"
+																		className="cvh-mini-poster-chip"
+																	/>
+																) : null
+															)}
+														</div>
+													</div>
 												))}
 											</div>
-										)}
+										</div>
+
+										<div className="cvh-panel-box">
+											<span className="cvh-panel-kicker">
+												{t("analytics.dna.cast")}
+											</span>
+											<div className="cvh-people-list">
+												{report.topCast.map((actor, idx) => (
+													<div
+														key={actor.name}
+														className="cvh-wrapped-person-row"
+													>
+														<span className="cvh-person-rank cvh-tnum">
+															#{idx + 1}
+														</span>
+														<div className="cvh-person-main">
+															<span className="cvh-person-name">
+																{actor.name}
+															</span>
+															<span className="cvh-person-sub cvh-tnum">
+																{actor.count}×
+															</span>
+														</div>
+														<div className="cvh-mini-poster-stack">
+															{(actor.sampleItems ?? []).map(
+																(sample) =>
+																	sample.posterUrl ? (
+																		<img
+																			key={sample.id}
+																			src={sample.posterUrl}
+																			alt={sample.title}
+																			title={sample.title}
+																			loading="lazy"
+																			className="cvh-mini-poster-chip"
+																		/>
+																	) : null
+															)}
+														</div>
+													</div>
+												))}
+											</div>
+										</div>
 									</div>
 
+									{/* Full 10-bar Letterboxd half-star histogram */}
 									<div className="cvh-panel-box">
 										<span className="cvh-panel-kicker">
-											{t("diary.starDistribution")}
+											{t("analytics.hist.title")}
 										</span>
-										<div className="cvh-star-hist-bars">
-											{report.ratingHistogram.map((b) => {
-												const pct = Math.round((b.count / maxHist) * 100);
+										<div className="cvh-lbx-hist cvh-wrapped-hist">
+											{report.halfStarHistogram.map((b) => {
+												const pct =
+													b.count > 0
+														? Math.max(
+																10,
+																Math.round(
+																	(b.count / maxHalfStar) * 100
+																)
+															)
+														: 3;
 												return (
 													<div
-														key={b.bucket}
-														className="cvh-star-hist-col"
+														key={b.stars}
+														className={`cvh-lbx-hist-col cvh-wrapped-hist-col ${b.count === 0 ? "is-zero" : ""}`}
 													>
-														<span className="cvh-star-hist-count">
+														<span className="cvh-lbx-hist-count cvh-tnum">
 															{b.count > 0 ? b.count : ""}
 														</span>
-														<div className="cvh-star-hist-track">
-															<div
-																className="cvh-star-hist-fill"
-																style={{
-																	height: `${b.count > 0 ? Math.max(14, pct) : 4}%`,
-																}}
+														<span className="cvh-lbx-hist-track cvh-wrapped-hist-track">
+															<span
+																className="cvh-lbx-hist-bar"
+																style={{ height: `${pct}%` }}
 															/>
-														</div>
-														<span className="cvh-star-hist-label">
-															{b.bucket}★
+														</span>
+														<span className="cvh-lbx-hist-label">
+															{formatHalfStarLabel(b.stars)}
 														</span>
 													</div>
 												);
@@ -621,98 +900,142 @@ export const WrappedModal: React.FC<WrappedModalProps> = ({
 								</div>
 							</section>
 
-							{/* Row 6: Records Grid */}
+							{/* Chapter: Records Grid (auto-fit, left-aligned, with real mini-posters) */}
 							<section className="cvh-wrapped-records-section">
 								<span className="cvh-panel-kicker">
-									06 · {t("wrapped.section.records")}
+									{nextChapter()} · {t("wrapped.section.records")}
 								</span>
 								<div className="cvh-wrapped-records-grid">
 									{report.records.busiestMonth && (
 										<div className="cvh-record-card">
-											<span className="cvh-kpi-label">
-												{t("wrapped.record.busiestMonth")}
-											</span>
-											<strong>{report.records.busiestMonth.label}</strong>
-											<span className="cvh-muted">
-												{t("diary.monthCount", {
-													count: report.records.busiestMonth.count,
-												})}
-											</span>
+											<div className="cvh-record-body">
+												<span className="cvh-kpi-label">
+													{t("wrapped.record.busiestMonth")}
+												</span>
+												<strong>{report.records.busiestMonth.label}</strong>
+												<span className="cvh-muted cvh-tnum">
+													{t("diary.monthCount", {
+														count: report.records.busiestMonth.count,
+													})}
+												</span>
+											</div>
 										</div>
 									)}
+
 									{report.records.busiestDay && (
 										<div className="cvh-record-card">
-											<span className="cvh-kpi-label">
-												{t("wrapped.record.busiestDay")}
-											</span>
-											<strong>{report.records.busiestDay.date}</strong>
-											<span className="cvh-muted">
-												{report.records.busiestDay.count}× ·{" "}
-												{report.records.busiestDay.titles
-													.slice(0, 2)
-													.join(", ")}
-											</span>
+											<div className="cvh-record-body">
+												<span className="cvh-kpi-label">
+													{t("wrapped.record.busiestDay")}
+												</span>
+												<strong className="cvh-tnum">
+													{report.records.busiestDay.date}
+												</strong>
+												<span className="cvh-muted">
+													{report.records.busiestDay.count}× ·{" "}
+													{report.records.busiestDay.titles
+														.slice(0, 2)
+														.join(", ")}
+												</span>
+											</div>
 										</div>
 									)}
+
 									{report.records.longestStreakDays > 1 && (
 										<div className="cvh-record-card">
-											<span className="cvh-kpi-label">
-												{t("wrapped.record.streak")}
-											</span>
-											<strong>
-												{t("wrapped.record.streakDays", {
-													count: report.records.longestStreakDays,
-												})}
-											</strong>
+											<div className="cvh-record-body">
+												<span className="cvh-kpi-label">
+													{t("wrapped.record.streak")}
+												</span>
+												<strong>
+													{t("wrapped.record.streakDays", {
+														count: report.records.longestStreakDays,
+													})}
+												</strong>
+											</div>
 										</div>
 									)}
+
 									{report.records.oldest && (
 										<button
 											type="button"
 											className="cvh-record-card is-clickable"
 											onClick={() => handleOpenItem(report.records.oldest!)}
 										>
-											<span className="cvh-kpi-label">
-												{t("wrapped.record.oldest")}
-											</span>
-											<strong>{report.records.oldest.title}</strong>
-											<span className="cvh-muted">
-												{report.records.oldest.year}
-											</span>
+											{report.records.oldest.posterUrl && (
+												<img
+													src={report.records.oldest.posterUrl}
+													alt=""
+													loading="lazy"
+													className="cvh-record-thumb"
+												/>
+											)}
+											<div className="cvh-record-body">
+												<span className="cvh-kpi-label">
+													{t("wrapped.record.oldest")}
+												</span>
+												<strong>{report.records.oldest.title}</strong>
+												<span className="cvh-muted cvh-tnum">
+													{report.records.oldest.year}
+												</span>
+											</div>
 										</button>
 									)}
+
 									{report.records.newest && (
 										<button
 											type="button"
 											className="cvh-record-card is-clickable"
 											onClick={() => handleOpenItem(report.records.newest!)}
 										>
-											<span className="cvh-kpi-label">
-												{t("wrapped.record.newest")}
-											</span>
-											<strong>{report.records.newest.title}</strong>
-											<span className="cvh-muted">
-												{report.records.newest.year}
-											</span>
+											{report.records.newest.posterUrl && (
+												<img
+													src={report.records.newest.posterUrl}
+													alt=""
+													loading="lazy"
+													className="cvh-record-thumb"
+												/>
+											)}
+											<div className="cvh-record-body">
+												<span className="cvh-kpi-label">
+													{t("wrapped.record.newest")}
+												</span>
+												<strong>{report.records.newest.title}</strong>
+												<span className="cvh-muted cvh-tnum">
+													{report.records.newest.year}
+												</span>
+											</div>
 										</button>
 									)}
+
 									{report.records.longest && (
 										<button
 											type="button"
 											className="cvh-record-card is-clickable"
 											onClick={() => handleOpenItem(report.records.longest!)}
 										>
-											<span className="cvh-kpi-label">
-												{t("wrapped.record.longest")}
-											</span>
-											<strong>{report.records.longest.title}</strong>
-											<span className="cvh-muted">
-												{t("card.runtimeMin", {
-													min: report.records.longest.runtimeMin ?? 0,
-												})}
-											</span>
+											{report.records.longest.posterUrl && (
+												<img
+													src={report.records.longest.posterUrl}
+													alt=""
+													loading="lazy"
+													className="cvh-record-thumb"
+												/>
+											)}
+											<div className="cvh-record-body">
+												<span className="cvh-kpi-label">
+													{t("wrapped.record.longest")}
+												</span>
+												<strong>{report.records.longest.title}</strong>
+												<span className="cvh-muted cvh-tnum">
+													{t("card.runtimeMin", {
+														min: report.records.longest.runtimeMin ?? 0,
+													})}
+												</span>
+											</div>
 										</button>
 									)}
+
 									{report.records.mostRewatched && (
 										<button
 											type="button"
@@ -721,34 +1044,25 @@ export const WrappedModal: React.FC<WrappedModalProps> = ({
 												handleOpenItem(report.records.mostRewatched!.item)
 											}
 										>
-											<span className="cvh-kpi-label">
-												{t("wrapped.record.mostRewatched")}
-											</span>
-											<strong>
-												{report.records.mostRewatched.item.title}
-											</strong>
-											<span className="cvh-muted">
-												{report.records.mostRewatched.count}×
-											</span>
-										</button>
-									)}
-									{report.records.firstWatch && (
-										<button
-											type="button"
-											className="cvh-record-card is-clickable"
-											onClick={() =>
-												handleOpenItem(report.records.firstWatch!.item)
-											}
-										>
-											<span className="cvh-kpi-label">
-												{t("wrapped.record.firstWatch")}
-											</span>
-											<strong>
-												{report.records.firstWatch.item.title}
-											</strong>
-											<span className="cvh-muted">
-												{report.records.firstWatch.date}
-											</span>
+											{report.records.mostRewatched.item.posterUrl && (
+												<img
+													src={report.records.mostRewatched.item.posterUrl}
+													alt=""
+													loading="lazy"
+													className="cvh-record-thumb"
+												/>
+											)}
+											<div className="cvh-record-body">
+												<span className="cvh-kpi-label">
+													{t("wrapped.record.mostRewatched")}
+												</span>
+												<strong>
+													{report.records.mostRewatched.item.title}
+												</strong>
+												<span className="cvh-muted cvh-tnum">
+													{report.records.mostRewatched.count}×
+												</span>
+											</div>
 										</button>
 									)}
 								</div>
