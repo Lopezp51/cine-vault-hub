@@ -16,7 +16,16 @@ import { mediaItemToEditable } from "../../data/normalize";
 import { resolveCategoryTheme, CATEGORY_THEME_PALETTES } from "../../data/categoryTheme";
 import { computeMediaProgressPercent } from "../../data/showcase";
 import { getLocalTodayIso } from "../../data/mediaNotebook";
-import { openMediaNoteInObsidian, updateMediaFrontmatter } from "../../data/mediaWriter";
+import { buildEpisodeDeltaPatch } from "../../data/seriesTracker";
+import {
+	addItemToListLinks,
+	type CuratedList,
+} from "../../data/curatedLists";
+import {
+	openMediaNoteInObsidian,
+	saveCuratedListNote,
+	updateMediaFrontmatter,
+} from "../../data/mediaWriter";
 import {
 	buildTmdbImageUrl,
 	mergeTmdbIntoEditable,
@@ -27,29 +36,38 @@ import { resolveAndDownloadTmdbArtwork } from "../../data/posterDownloader";
 import { fetchTmdbDetails, searchTmdb } from "../../providers/tmdbProvider";
 import { useI18n } from "../../i18n/react";
 import {
+	CalendarIcon,
 	CloseIcon,
 	DiscIcon,
 	EditIcon,
 	ExternalLinkIcon,
 	HeartIcon,
+	LayersIcon,
+	ListIcon,
 	MediaTypeIcon,
 	NotebookIcon,
+	PlusIcon,
 	RefreshIcon,
+	RepeatIcon,
 	SparklesIcon,
 	StatusIcon,
 } from "../icons/MediaIcons";
-import { RatingEditor } from "./RatingControl";
+import { RatingBadge, RatingEditor } from "./RatingControl";
 import { MediaNotebookPanel } from "./MediaNotebookPanel";
+import { LogSessionModal } from "./LogSessionModal";
 
 export interface MediaDetailModalProps {
 	app: App;
 	item: MediaItem;
 	allItems: MediaItem[];
+	curatedLists?: CuratedList[];
 	settings: CineVaultSettings;
 	onClose: () => void;
 	onSaved: () => void;
 	onPatchItem?: (filePath: string, patch: Partial<MediaEditableFields>) => void;
 	onSelectItem: (next: MediaItem) => void;
+	onExploreFranchise?: (franchise: string) => void;
+	onListsChanged?: () => Promise<void>;
 }
 
 function splitCsvInput(raw: string): string[] {
@@ -102,11 +120,14 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 	app,
 	item,
 	allItems,
+	curatedLists = [],
 	settings,
 	onClose,
 	onSaved,
 	onPatchItem,
 	onSelectItem,
+	onExploreFranchise,
+	onListsChanged,
 }) => {
 	const { t, locale, formatMoney, mediaTypeLabel, statusLabel } = useI18n();
 	const [isEditing, setIsEditing] = useState(false);
@@ -127,6 +148,8 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 	const [tmdbCandidates, setTmdbCandidates] = useState<TmdbSearchResult[]>([]);
 	const [tmdbOverwrite, setTmdbOverwrite] = useState(false);
 	const [tmdbError, setTmdbError] = useState<string | null>(null);
+	const [showLogSession, setShowLogSession] = useState(false);
+	const [showListPicker, setShowListPicker] = useState(false);
 
 	useEffect(() => {
 		setDraft(mediaItemToEditable(item));
@@ -140,6 +163,8 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 	useEffect(() => {
 		setIsEditing(false);
 		setShowTmdbPanel(false);
+		setShowLogSession(false);
+		setShowListPicker(false);
 		setTmdbCandidates([]);
 		setTmdbError(null);
 	}, [item.id]);
@@ -255,6 +280,30 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 			}
 		}
 		void quickSavePatch(patch);
+	};
+
+	const handleEpisodeDelta = (delta: number): void => {
+		const patch = buildEpisodeDeltaPatch(item, delta, todayIso);
+		if (Object.keys(patch).length === 0) return;
+		if (patch.status === "Assistido" && item.status !== "Assistido") {
+			new Notice(t("series.completedNotice", { title: item.title }));
+		}
+		void quickSavePatch(patch);
+	};
+
+	const handleAddToList = async (list: CuratedList): Promise<void> => {
+		const nextLinks = addItemToListLinks(list.itemLinks, item);
+		if (nextLinks.length !== list.itemLinks.length) {
+			await saveCuratedListNote(app, list.filePath, {
+				title: list.title,
+				description: list.description,
+				mode: list.mode,
+				itemLinks: nextLinks,
+			});
+			await onListsChanged?.();
+		}
+		setShowListPicker(false);
+		new Notice(t("lists.addedToListNotice", { title: item.title, list: list.title }));
 	};
 
 	const handleSave = async (): Promise<void> => {
@@ -638,6 +687,42 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 										/>
 									</button>
 								)}
+
+								<button
+									type="button"
+									className={`cvh-switch-tile ${showListPicker ? "is-on" : ""}`}
+									onClick={() => setShowListPicker((v) => !v)}
+								>
+									<span className="cvh-switch-tile-left">
+										<ListIcon size={15} />
+										<span>{t("lists.addToList")}</span>
+									</span>
+									<PlusIcon size={13} />
+								</button>
+
+								{showListPicker && (
+									<div className="cvh-inline-list-picker">
+										{curatedLists.length === 0 ? (
+											<span className="cvh-muted">
+												{t("lists.noListsYet")}
+											</span>
+										) : (
+											curatedLists.map((list) => (
+												<button
+													key={list.id}
+													type="button"
+													className="cvh-inline-list-opt"
+													onClick={() => void handleAddToList(list)}
+												>
+													<span>{list.title}</span>
+													<span className="cvh-muted">
+														{list.itemLinks.length}
+													</span>
+												</button>
+											))
+										)}
+									</div>
+								)}
 							</div>
 						</aside>
 
@@ -677,11 +762,25 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 													})}
 												</span>
 											)}
-											{item.franchise && (
-												<span className="cvh-byline-accent">
-													{item.franchise}
-												</span>
-											)}
+											{item.franchise &&
+												(onExploreFranchise ? (
+													<button
+														type="button"
+														className="cvh-byline-franchise-btn"
+														title={t("franchise.viewAll")}
+														onClick={() => {
+															onClose();
+															onExploreFranchise(item.franchise!);
+														}}
+													>
+														<LayersIcon size={12} />
+														<span>{item.franchise}</span>
+													</button>
+												) : (
+													<span className="cvh-byline-accent">
+														{item.franchise}
+													</span>
+												))}
 										</div>
 
 										{item.tagline && (
@@ -862,7 +961,20 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 									<span className="cvh-panel-kicker">
 										{t("detail.statusAndRating")}
 									</span>
-									<span className="cvh-panel-kicker">{t("detail.tracking")}</span>
+									{!isEditing ? (
+										<button
+											type="button"
+											className="cvh-btn-secondary cvh-btn-xs"
+											onClick={() => setShowLogSession(true)}
+										>
+											<CalendarIcon size={12} />
+											<span>{t("diary.logButton")}</span>
+										</button>
+									) : (
+										<span className="cvh-panel-kicker">
+											{t("detail.tracking")}
+										</span>
+									)}
 								</div>
 
 								{/* Status Segmented Strip */}
@@ -995,19 +1107,81 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 										</label>
 									</div>
 								)}
+
+								{!isEditing && item.watchLog.length > 0 && (
+									<div className="cvh-mini-watchlog">
+										<span className="cvh-panel-kicker">
+											{t("diary.historyTitle")} ({item.watchLog.length})
+										</span>
+										<div className="cvh-mini-watchlog-rows">
+											{[...item.watchLog]
+												.reverse()
+												.slice(0, 5)
+												.map((entry, idx) => (
+													<div
+														key={`${entry.date}-${idx}`}
+														className="cvh-mini-watchlog-row"
+													>
+														<span className="cvh-mini-watchlog-date">
+															{entry.date}
+														</span>
+														{entry.rewatch && (
+															<span className="cvh-pill cvh-pill-rewatch">
+																<RepeatIcon size={10} />
+																<span>{t("diary.rewatchTag")}</span>
+															</span>
+														)}
+														{entry.rating !== undefined && (
+															<RatingBadge
+																rating={entry.rating}
+																mode={settings.ratingDisplayMode}
+																compact
+															/>
+														)}
+														{entry.note && (
+															<span className="cvh-muted cvh-mini-watchlog-note">
+																{entry.note}
+															</span>
+														)}
+													</div>
+												))}
+										</div>
+									</div>
+								)}
 							</section>
 
 							{/* Series / Anime Episode Progress */}
-							{episodic &&
-								(isEditing ||
-									item.seasonsTotal ||
-									item.seasonsWatched ||
-									item.episodesTotal ||
-									item.episodesWatched) && (
-									<section className="cvh-panel-box">
+							{episodic && (
+								<section className="cvh-panel-box">
+									<div className="cvh-panel-head-row">
 										<span className="cvh-panel-kicker">
 											{t("detail.section.progress")}
 										</span>
+										{!isEditing && (
+											<div className="cvh-ep-stepper">
+												<button
+													type="button"
+													className="cvh-btn-secondary cvh-btn-xs"
+													disabled={(item.episodesWatched ?? 0) <= 0}
+													onClick={() => handleEpisodeDelta(-1)}
+												>
+													{t("series.minusOneEp")}
+												</button>
+												<button
+													type="button"
+													className="cvh-btn-primary cvh-btn-xs"
+													disabled={
+														item.episodesTotal !== undefined &&
+														(item.episodesWatched ?? 0) >=
+															item.episodesTotal
+													}
+													onClick={() => handleEpisodeDelta(1)}
+												>
+													{t("series.plusOneEp")}
+												</button>
+											</div>
+										)}
+									</div>
 										{!isEditing ? (
 											<div className="cvh-progress-summary">
 												<div className="cvh-meta-grid">
@@ -1114,7 +1288,7 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 											</div>
 										)}
 									</section>
-								)}
+							)}
 
 							{/* Physical Media & Spending (conditional in View mode) */}
 							{(isEditing || hasPhysicalSection) && (
@@ -1298,7 +1472,22 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 										<span className="cvh-panel-kicker">
 											{t("detail.relatedFranchise")} ({item.franchise})
 										</span>
-										<span className="cvh-muted">{relatedFranchise.length}</span>
+										{onExploreFranchise && item.franchise ? (
+											<button
+												type="button"
+												className="cvh-btn-ghost cvh-btn-xs"
+												onClick={() => {
+													onClose();
+													onExploreFranchise(item.franchise!);
+												}}
+											>
+												{t("franchise.viewAll")} ({relatedFranchise.length + 1})
+											</button>
+										) : (
+											<span className="cvh-muted">
+												{relatedFranchise.length}
+											</span>
+										)}
 									</div>
 									<div className="cvh-related-strip">
 										{relatedFranchise.map((rel) => (
@@ -1542,6 +1731,20 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 				</div>
 				</div>
 			</div>
+
+			{showLogSession && (
+				<LogSessionModal
+					app={app}
+					settings={settings}
+					allItems={allItems}
+					initialItem={item}
+					onClose={() => setShowLogSession(false)}
+					onLogged={(filePath, patch) => {
+						onPatchItem?.(filePath, patch);
+						if (!onPatchItem) onSaved();
+					}}
+				/>
+			)}
 		</div>
 	);
 };

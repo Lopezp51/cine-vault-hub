@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { TFile, type App, type TAbstractFile } from "obsidian";
+import { Notice, TFile, type App, type TAbstractFile } from "obsidian";
 import type {
 	CineVaultSettings,
 	ConcreteMediaType,
@@ -8,8 +8,20 @@ import type {
 	MediaItem,
 	ViewMode,
 } from "../types/media";
-import { indexSingleVaultFile, indexVaultMedia, resolveVaultAssetUrl } from "../data/vaultIndex";
-import { toggleMediaFavorite } from "../data/mediaWriter";
+import {
+	indexCuratedLists,
+	indexSingleVaultFile,
+	indexVaultMedia,
+	resolveVaultAssetUrl,
+} from "../data/vaultIndex";
+import { toggleMediaFavorite, updateMediaFrontmatter } from "../data/mediaWriter";
+import { mediaItemToEditable } from "../data/normalize";
+import { getLocalTodayIso } from "../data/mediaNotebook";
+import {
+	buildEpisodeDeltaPatch,
+	computeFranchiseSummary,
+} from "../data/seriesTracker";
+import type { CuratedList } from "../data/curatedLists";
 import {
 	DEFAULT_FILTER_STATE,
 	filterAndSortMedia,
@@ -36,8 +48,11 @@ import {
 	UploadIcon,
 } from "./icons/MediaIcons";
 import { FilterBar } from "./components/FilterBar";
+import { FranchiseBanner } from "./components/FranchiseBanner";
 import { MediaGrid } from "./components/MediaGrid";
 import { ShowcaseView } from "./components/ShowcaseView";
+import { DiaryView } from "./components/DiaryView";
+import { ListsView } from "./components/ListsView";
 import { MediaDetailModal } from "./components/MediaDetailModal";
 import { AddMediaModal } from "./components/AddMediaModal";
 import { LetterboxdImportModal } from "./components/LetterboxdImportModal";
@@ -58,6 +73,7 @@ interface HubNavSnapshot {
 	tab: HubTab;
 	filters: MediaFilterState;
 	selectedItemId: string | null;
+	selectedListId: string | null;
 }
 
 function areFiltersEqual(a: MediaFilterState, b: MediaFilterState): boolean {
@@ -67,6 +83,7 @@ function areFiltersEqual(a: MediaFilterState, b: MediaFilterState): boolean {
 		a.source === b.source &&
 		a.status === b.status &&
 		a.genre === b.genre &&
+		a.franchise === b.franchise &&
 		a.minRating === b.minRating &&
 		a.onlyFavorites === b.onlyFavorites &&
 		a.onlyOwned === b.onlyOwned &&
@@ -78,6 +95,7 @@ function areSnapshotsEqual(a: HubNavSnapshot, b: HubNavSnapshot): boolean {
 	return (
 		a.tab === b.tab &&
 		a.selectedItemId === b.selectedItemId &&
+		a.selectedListId === b.selectedListId &&
 		areFiltersEqual(a.filters, b.filters)
 	);
 }
@@ -95,11 +113,13 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 	const rootRef = useRef<HTMLDivElement | null>(null);
 
 	const [items, setItems] = useState<MediaItem[]>(() => indexVaultMedia(app, settings));
+	const [curatedLists, setCuratedLists] = useState<CuratedList[]>([]);
 	const [navHistory, setNavHistory] = useState<NavHistoryState<HubNavSnapshot>>(() =>
 		createNavHistory<HubNavSnapshot>({
 			tab: "showcase",
 			filters: DEFAULT_FILTER_STATE,
 			selectedItemId: null,
+			selectedListId: null,
 		})
 	);
 	const [viewMode, setViewMode] = useState<ViewMode>(settings.defaultViewMode);
@@ -111,6 +131,7 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 	const activeTab = currentSnap.tab;
 	const filters = currentSnap.filters;
 	const selectedItemId = currentSnap.selectedItemId;
+	const selectedListId = currentSnap.selectedListId;
 	const backEnabled = canGoBack(navHistory);
 	const forwardEnabled = canGoForward(navHistory);
 
@@ -132,13 +153,29 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 				const cur = currentNavState(prev);
 				return pushNavHistory(
 					prev,
-					{ ...cur, tab, selectedItemId: null },
+					{
+						...cur,
+						tab,
+						selectedItemId: null,
+						selectedListId: tab === "lists" ? cur.selectedListId : null,
+					},
 					areSnapshotsEqual
 				);
 			});
 		},
 		[]
 	);
+
+	const handleSelectListId = useCallback((listId: string | null) => {
+		setNavHistory((prev) => {
+			const cur = currentNavState(prev);
+			return pushNavHistory(
+				prev,
+				{ ...cur, tab: "lists", selectedListId: listId },
+				areSnapshotsEqual
+			);
+		});
+	}, []);
 
 	const handleChangeFilters = useCallback((nextFilters: MediaFilterState) => {
 		setNavHistory((prev) => {
@@ -210,6 +247,19 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 				tab: "library",
 				filters: { ...DEFAULT_FILTER_STATE, genre },
 				selectedItemId: null,
+				selectedListId: null,
+			});
+		},
+		[navigateTo]
+	);
+
+	const handleExploreFranchise = useCallback(
+		(franchise: string) => {
+			navigateTo({
+				tab: "library",
+				filters: { ...DEFAULT_FILTER_STATE, franchise, sortBy: "year_asc" },
+				selectedItemId: null,
+				selectedListId: null,
 			});
 		},
 		[navigateTo]
@@ -332,6 +382,11 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 		setItems(indexVaultMedia(app, settings));
 	}, [app, settings]);
 
+	const refreshLists = useCallback(async () => {
+		const loaded = await indexCuratedLists(app, settings);
+		setCuratedLists(loaded);
+	}, [app, settings]);
+
 	const handlePatchItem = useCallback(
 		(filePath: string, patch: Partial<MediaEditableFields>) => {
 			setItems((prev) => {
@@ -369,16 +424,22 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 
 	useEffect(() => {
 		refreshIndex();
+		void refreshLists();
 
 		const pendingFiles = new Set<TFile>();
 		let batchTimer: number | null = null;
 		let fullTimer: number | null = null;
+		const listsPrefix = `${settings.listsFolder.trim().replace(/^\/+|\/+$/g, "")}/`;
 
 		const flushPendingFiles = (): void => {
 			batchTimer = null;
 			const toUpdate = Array.from(pendingFiles);
 			pendingFiles.clear();
 			if (toUpdate.length === 0) return;
+
+			if (toUpdate.some((f) => f.path.startsWith(listsPrefix))) {
+				void refreshLists();
+			}
 
 			// If many files changed at once (e.g. bulk import), do one clean full scan.
 			if (toUpdate.length > 25) {
@@ -413,6 +474,9 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 
 		const handleDelete = (file: TAbstractFile): void => {
 			if (!(file instanceof TFile)) return;
+			if (file.path.startsWith(listsPrefix)) {
+				void refreshLists();
+			}
 			setItems((prev) => {
 				const filtered = prev.filter((entry) => entry.filePath !== file.path);
 				return filtered.length === prev.length ? prev : filtered;
@@ -424,6 +488,7 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 			fullTimer = window.setTimeout(() => {
 				fullTimer = null;
 				refreshIndex();
+				void refreshLists();
 			}, 250);
 		};
 
@@ -440,11 +505,19 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 			app.vault.offref(refDelete);
 			app.vault.offref(refRename);
 		};
-	}, [app, settings, refreshIndex]);
+	}, [app, settings, refreshIndex, refreshLists]);
 
 	const filteredItems = useMemo(
 		() => filterAndSortMedia(items, filters),
 		[items, filters]
+	);
+
+	const franchiseSummary = useMemo(
+		() =>
+			filters.franchise !== "all"
+				? computeFranchiseSummary(items, filters.franchise)
+				: null,
+		[items, filters.franchise]
 	);
 
 	const selectedItem = useMemo(
@@ -486,6 +559,23 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 		[app, handlePatchItem]
 	);
 
+	const handleIncrementEpisode = useCallback(
+		(item: MediaItem) => {
+			const patch = buildEpisodeDeltaPatch(item, 1, getLocalTodayIso());
+			if (Object.keys(patch).length === 0) return;
+			handlePatchItem(item.filePath, patch);
+			const fullFields: MediaEditableFields = {
+				...mediaItemToEditable(item),
+				...patch,
+			};
+			if (patch.status === "Assistido" && item.status !== "Assistido") {
+				new Notice(t("series.completedNotice", { title: item.title }));
+			}
+			void updateMediaFrontmatter(app, item.filePath, fullFields);
+		},
+		[app, handlePatchItem, t]
+	);
+
 	const hasModalOpen = Boolean(selectedItem) || showAddModal || showImportModal;
 	const initialAddType: ConcreteMediaType =
 		filters.type !== "all" ? filters.type : "filme";
@@ -493,6 +583,8 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 	const tabs: Array<{ id: HubTab; label: string }> = [
 		{ id: "showcase", label: t("tabs.showcase") },
 		{ id: "library", label: t("tabs.library") },
+		{ id: "diary", label: t("tabs.diary") },
+		{ id: "lists", label: t("tabs.lists") },
 	];
 
 	return (
@@ -636,6 +728,25 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 							onSelectItem={handleSelectItem}
 							onExploreGenre={handleExploreGenre}
 						/>
+					) : activeTab === "diary" ? (
+						<DiaryView
+							app={app}
+							settings={settings}
+							items={items}
+							onSelectItem={handleSelectItem}
+							onPatchItem={handlePatchItem}
+						/>
+					) : activeTab === "lists" ? (
+						<ListsView
+							app={app}
+							settings={settings}
+							allItems={items}
+							lists={curatedLists}
+							selectedListId={selectedListId}
+							onSelectListId={handleSelectListId}
+							onRefreshLists={refreshLists}
+							onSelectItem={handleSelectItem}
+						/>
 					) : (
 						<div className="cvh-library">
 							<FilterBar
@@ -648,6 +759,28 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 								onResetFilters={handleResetFilters}
 								onChangeViewMode={setViewMode}
 							/>
+							{franchiseSummary && (
+								<FranchiseBanner
+									summary={franchiseSummary}
+									ratingDisplayMode={settings.ratingDisplayMode}
+									currentSort={filters.sortBy}
+									onToggleChronological={() =>
+										handleChangeFilters({
+											...filters,
+											sortBy:
+												filters.sortBy === "year_asc"
+													? "recent"
+													: "year_asc",
+										})
+									}
+									onClearFranchise={() =>
+										handleChangeFilters({
+											...filters,
+											franchise: "all",
+										})
+									}
+								/>
+							)}
 							<MediaGrid
 								items={filteredItems}
 								viewMode={viewMode}
@@ -658,6 +791,7 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 								badges={settings.cardBadges}
 								onSelect={handleSelectItem}
 								onToggleFavorite={handleToggleFavorite}
+								onIncrementEpisode={handleIncrementEpisode}
 								onClearFilters={handleResetFilters}
 							/>
 						</div>
@@ -670,11 +804,14 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 					app={app}
 					item={selectedItem}
 					allItems={items}
+					curatedLists={curatedLists}
 					settings={settings}
 					onClose={handleCloseDetailModal}
 					onSaved={refreshIndex}
 					onPatchItem={handlePatchItem}
 					onSelectItem={handleSelectItem}
+					onExploreFranchise={handleExploreFranchise}
+					onListsChanged={refreshLists}
 				/>
 			)}
 

@@ -20,6 +20,7 @@ export interface MediaCardProps {
 	badges: CardBadgeVisibility;
 	onSelect: (item: MediaItem) => void;
 	onToggleFavorite?: (item: MediaItem) => void;
+	onIncrementEpisode?: (item: MediaItem) => void;
 }
 
 function getStatusSlug(status: MediaItem["status"]): string {
@@ -48,11 +49,17 @@ const MediaCardInner: React.FC<MediaCardProps> = ({
 	badges,
 	onSelect,
 	onToggleFavorite,
+	onIncrementEpisode,
 }) => {
 	const { t, mediaTypeLabel, statusLabel } = useI18n();
 	const statusSlug = getStatusSlug(item.status);
 	const palette = CATEGORY_THEME_PALETTES[item.type];
 	const episodic = isEpisodicType(item.type);
+	const canIncrementEp =
+		episodic &&
+		Boolean(onIncrementEpisode) &&
+		(item.episodesTotal === undefined ||
+			(item.episodesWatched ?? 0) < item.episodesTotal);
 	const progressPct = episodic ? computeMediaProgressPercent(item) : null;
 	const progressLabel =
 		episodic && item.episodesTotal
@@ -67,6 +74,11 @@ const MediaCardInner: React.FC<MediaCardProps> = ({
 	const handleFavoriteClick = (e: React.MouseEvent): void => {
 		e.stopPropagation();
 		onToggleFavorite?.(item);
+	};
+
+	const handlePlusOneClick = (e: React.MouseEvent): void => {
+		e.stopPropagation();
+		onIncrementEpisode?.(item);
 	};
 
 	const posterArt = item.posterUrl ? (
@@ -142,7 +154,26 @@ const MediaCardInner: React.FC<MediaCardProps> = ({
 					{badges.showProgress && progressLabel && (
 						<span className="cvh-pill cvh-pill-subtle">{progressLabel}</span>
 					)}
-					{badges.showOwnedFormat && item.mediaFormat && item.mediaFormat !== "Streaming" && (
+					{canIncrementEp && (
+						<button
+							type="button"
+							className="cvh-ep-plus-btn"
+							onClick={handlePlusOneClick}
+						>
+							{t("series.plusOneEp")}
+						</button>
+					)}
+					{canIncrementEp && (
+					<button
+						type="button"
+						className="cvh-poster-ep-btn"
+						onClick={handlePlusOneClick}
+					>
+						{t("series.plusOneEp")}
+					</button>
+				)}
+
+				{badges.showOwnedFormat && item.mediaFormat && item.mediaFormat !== "Streaming" && (
 						<span className="cvh-pill cvh-pill-owned">
 							<DiscIcon size={11} />
 							{item.mediaFormat}
@@ -231,7 +262,17 @@ const MediaCardInner: React.FC<MediaCardProps> = ({
 						{badges.showRating && (
 							<RatingBadge rating={item.rating} mode={ratingDisplayMode} compact />
 						)}
-						{badges.showOwnedFormat && item.mediaFormat && item.mediaFormat !== "Streaming" && (
+						{canIncrementEp && (
+					<button
+						type="button"
+						className="cvh-poster-ep-btn"
+						onClick={handlePlusOneClick}
+					>
+						{t("series.plusOneEp")}
+					</button>
+				)}
+
+				{badges.showOwnedFormat && item.mediaFormat && item.mediaFormat !== "Streaming" && (
 							<span className="cvh-pill cvh-pill-owned">
 								<DiscIcon size={11} />
 								{item.mediaFormat}
@@ -244,11 +285,22 @@ const MediaCardInner: React.FC<MediaCardProps> = ({
 						)}
 					</div>
 
-					{badges.showProgress && progressLabel && (
+					{badges.showProgress && (progressLabel || canIncrementEp) && (
 						<div className="cvh-card-progress">
 							<div className="cvh-progress-label">
-								<span>{progressLabel}</span>
-								{progressPct !== null && <span>{progressPct}%</span>}
+								<span>{progressLabel ?? t("card.epWatchedOnly", { watched: item.episodesWatched ?? 0 })}</span>
+								<div className="cvh-progress-label-right">
+									{progressPct !== null && <span>{progressPct}%</span>}
+									{canIncrementEp && (
+										<button
+											type="button"
+											className="cvh-ep-plus-btn"
+											onClick={handlePlusOneClick}
+										>
+											{t("series.plusOneEp")}
+										</button>
+									)}
+								</div>
 							</div>
 							{progressPct !== null && (
 								<div className="cvh-progress-track">
@@ -306,6 +358,16 @@ const MediaCardInner: React.FC<MediaCardProps> = ({
 						</button>
 					)}
 				</div>
+
+				{canIncrementEp && (
+					<button
+						type="button"
+						className="cvh-poster-ep-btn"
+						onClick={handlePlusOneClick}
+					>
+						{t("series.plusOneEp")}
+					</button>
+				)}
 
 				{badges.showOwnedFormat && item.mediaFormat && item.mediaFormat !== "Streaming" && (
 					<div className="cvh-poster-bottom-badges">

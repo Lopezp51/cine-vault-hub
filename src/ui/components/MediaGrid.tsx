@@ -19,6 +19,7 @@ export interface MediaGridProps {
 	badges: CardBadgeVisibility;
 	onSelect: (item: MediaItem) => void;
 	onToggleFavorite?: (item: MediaItem) => void;
+	onIncrementEpisode?: (item: MediaItem) => void;
 	onClearFilters?: () => void;
 }
 
@@ -32,6 +33,7 @@ const MediaGridInner: React.FC<MediaGridProps> = ({
 	badges,
 	onSelect,
 	onToggleFavorite,
+	onIncrementEpisode,
 	onClearFilters,
 }) => {
 	const { t } = useI18n();
@@ -70,6 +72,7 @@ const MediaGridInner: React.FC<MediaGridProps> = ({
 					badges={badges}
 					onSelect={onSelect}
 					onToggleFavorite={onToggleFavorite}
+					onIncrementEpisode={onIncrementEpisode}
 				/>
 			))}
 		</div>
