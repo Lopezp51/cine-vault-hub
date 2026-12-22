@@ -26,6 +26,8 @@ const DEMO_PREVIEW_ITEM: MediaItem = {
 	runtimeMin: 164,
 	watchCount: 3,
 	watchLog: [],
+	seenInCinema: true,
+	cinemaFormat: "IMAX",
 	owned: true,
 	mediaFormat: "4K UHD",
 	streamingServices: ["Prime Video"],

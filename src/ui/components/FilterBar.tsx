@@ -22,6 +22,7 @@ import {
 	HeartIcon,
 	MediaTypeIcon,
 	SearchIcon,
+	TicketIcon,
 	ViewModeIcon,
 } from "../icons/MediaIcons";
 
@@ -265,6 +266,15 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 						<DiscIcon size={13} />
 						<span>{t("filters.ownedOnly")}</span>
 					</button>
+
+					<button
+						type="button"
+						className={`cvh-toggle-chip ${filters.onlyCinema ? "is-cinema-active" : ""}`}
+						onClick={() => update("onlyCinema", !filters.onlyCinema)}
+					>
+						<TicketIcon size={13} />
+						<span>{t("filters.cinemaOnly")}</span>
+					</button>
 				</div>
 
 				<div className="cvh-controls-right">
@@ -301,12 +311,44 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 
 			{active && (
 				<div className="cvh-active-bar">
-					<span className="cvh-muted">
-						{t("toolbar.filteredItems", {
-							shown: filteredCount,
-							total: allItems.length,
-						})}
-					</span>
+					<div className="cvh-active-chips">
+						<span className="cvh-muted">
+							{t("toolbar.filteredItems", {
+								shown: filteredCount,
+								total: allItems.length,
+							})}
+						</span>
+						{filters.decade !== "all" && (
+							<button
+								type="button"
+								className="cvh-filter-chip-dismiss"
+								onClick={() => update("decade", "all")}
+							>
+								{t("filters.decadeChip", { decade: filters.decade })} ×
+							</button>
+						)}
+						{filters.runtimeBucket !== "all" && (
+							<button
+								type="button"
+								className="cvh-filter-chip-dismiss"
+								onClick={() => update("runtimeBucket", "all")}
+							>
+								{t("filters.runtimeChip", {
+									bucket: t(`analytics.bucket.${filters.runtimeBucket}`),
+								})}{" "}
+								×
+							</button>
+						)}
+						{filters.onlyOwnedUnwatched && (
+							<button
+								type="button"
+								className="cvh-filter-chip-dismiss"
+								onClick={() => update("onlyOwnedUnwatched", false)}
+							>
+								{t("filters.ownedUnwatchedChip")} ×
+							</button>
+						)}
+					</div>
 					<button
 						type="button"
 						className="cvh-btn-ghost cvh-btn-xs"

@@ -1,12 +1,23 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { App, Notice } from "obsidian";
-import type { CineVaultSettings, MediaEditableFields, MediaItem } from "../../types/media";
+import {
+	CINEMA_FORMATS,
+	type CineVaultSettings,
+	type MediaEditableFields,
+	type MediaItem,
+} from "../../types/media";
 import { buildLogSessionPatch } from "../../data/diary";
 import { mediaItemToEditable } from "../../data/normalize";
 import { updateMediaFrontmatter } from "../../data/mediaWriter";
 import { getLocalTodayIso } from "../../data/mediaNotebook";
 import { useI18n } from "../../i18n/react";
-import { CalendarIcon, CloseIcon, RepeatIcon, SearchIcon } from "../icons/MediaIcons";
+import {
+	CalendarIcon,
+	CloseIcon,
+	RepeatIcon,
+	SearchIcon,
+	TicketIcon,
+} from "../icons/MediaIcons";
 import { RatingEditor } from "./RatingControl";
 
 export interface LogSessionModalProps {
@@ -33,6 +44,9 @@ export const LogSessionModal: React.FC<LogSessionModalProps> = ({
 	const [rewatch, setRewatch] = useState(() =>
 		initialItem ? initialItem.watchCount >= 1 : false
 	);
+	const [inCinema, setInCinema] = useState(false);
+	const [cinemaFormat, setCinemaFormat] = useState(initialItem?.cinemaFormat ?? "2D");
+	const [cinemaVenue, setCinemaVenue] = useState(initialItem?.cinemaVenue ?? "");
 	const [rating, setRating] = useState<number | undefined>(initialItem?.rating);
 	const [updateMainRating, setUpdateMainRating] = useState(true);
 	const [note, setNote] = useState("");
@@ -78,6 +92,9 @@ export const LogSessionModal: React.FC<LogSessionModalProps> = ({
 				date: date.trim(),
 				rating,
 				rewatch,
+				inCinema,
+				cinemaFormat: inCinema ? cinemaFormat.trim() || undefined : undefined,
+				cinemaVenue: inCinema ? cinemaVenue.trim() || undefined : undefined,
 				note: note.trim() || undefined,
 				updateItemRating: updateMainRating,
 			});
@@ -189,16 +206,67 @@ export const LogSessionModal: React.FC<LogSessionModalProps> = ({
 							</div>
 						</label>
 
-						<label className="cvh-field cvh-field-check cvh-log-rewatch-check">
-							<input
-								type="checkbox"
-								checked={rewatch}
-								onChange={(e) => setRewatch(e.target.checked)}
-							/>
-							<RepeatIcon size={14} />
-							<span>{t("diary.modal.rewatch")}</span>
-						</label>
+						<div className="cvh-log-checks-stack">
+							<label className="cvh-field cvh-field-check cvh-log-rewatch-check">
+								<input
+									type="checkbox"
+									checked={rewatch}
+									onChange={(e) => setRewatch(e.target.checked)}
+								/>
+								<RepeatIcon size={14} />
+								<span>{t("diary.modal.rewatch")}</span>
+							</label>
+
+							<label className="cvh-field cvh-field-check cvh-log-rewatch-check">
+								<input
+									type="checkbox"
+									checked={inCinema}
+									onChange={(e) => setInCinema(e.target.checked)}
+								/>
+								<TicketIcon size={14} />
+								<span>{t("cinema.modalCheck")}</span>
+							</label>
+						</div>
 					</div>
+
+					{inCinema && (
+						<div className="cvh-cinema-inline-box">
+							<div className="cvh-cinema-format-chips">
+								{CINEMA_FORMATS.slice(0, 6).map((fmt) => (
+									<button
+										key={fmt}
+										type="button"
+										className={`cvh-dock-subpill ${cinemaFormat === fmt ? "is-active" : ""}`}
+										onClick={() => setCinemaFormat(fmt)}
+									>
+										{fmt}
+									</button>
+								))}
+							</div>
+							<div className="cvh-form-grid">
+								<label className="cvh-field">
+									<span>{t("cinema.formatLabel")}</span>
+									<input
+										type="text"
+										className="cvh-input"
+										placeholder={t("cinema.formatPlaceholder")}
+										value={cinemaFormat}
+										onChange={(e) => setCinemaFormat(e.target.value)}
+									/>
+								</label>
+								<label className="cvh-field">
+									<span>{t("cinema.venueLabel")}</span>
+									<input
+										type="text"
+										className="cvh-input"
+										placeholder={t("cinema.venuePlaceholder")}
+										value={cinemaVenue}
+										onChange={(e) => setCinemaVenue(e.target.value)}
+									/>
+								</label>
+							</div>
+						</div>
+					)}
 
 					<div className="cvh-field">
 						<span>{t("diary.modal.rating")}</span>

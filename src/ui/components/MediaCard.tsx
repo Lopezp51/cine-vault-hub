@@ -10,7 +10,13 @@ import { computeMediaProgressPercent } from "../../data/showcase";
 import { CATEGORY_THEME_PALETTES } from "../../data/categoryTheme";
 import { formatStarGlyphs, toStars } from "../../data/rating";
 import { useI18n } from "../../i18n/react";
-import { DiscIcon, HeartIcon, MediaTypeIcon, StatusIcon } from "../icons/MediaIcons";
+import {
+	DiscIcon,
+	HeartIcon,
+	MediaTypeIcon,
+	StatusIcon,
+	TicketIcon,
+} from "../icons/MediaIcons";
 import { RatingBadge } from "./RatingControl";
 
 export interface MediaCardProps {
@@ -163,17 +169,13 @@ const MediaCardInner: React.FC<MediaCardProps> = ({
 							{t("series.plusOneEp")}
 						</button>
 					)}
-					{canIncrementEp && (
-					<button
-						type="button"
-						className="cvh-poster-ep-btn"
-						onClick={handlePlusOneClick}
-					>
-						{t("series.plusOneEp")}
-					</button>
-				)}
-
-				{badges.showOwnedFormat && item.mediaFormat && item.mediaFormat !== "Streaming" && (
+					{item.seenInCinema && (
+						<span className="cvh-pill cvh-pill-cinema" title={t("cinema.badge")}>
+							<TicketIcon size={11} />
+							{item.cinemaFormat || t("cinema.badge")}
+						</span>
+					)}
+					{badges.showOwnedFormat && item.mediaFormat && item.mediaFormat !== "Streaming" && (
 						<span className="cvh-pill cvh-pill-owned">
 							<DiscIcon size={11} />
 							{item.mediaFormat}
@@ -262,17 +264,13 @@ const MediaCardInner: React.FC<MediaCardProps> = ({
 						{badges.showRating && (
 							<RatingBadge rating={item.rating} mode={ratingDisplayMode} compact />
 						)}
-						{canIncrementEp && (
-					<button
-						type="button"
-						className="cvh-poster-ep-btn"
-						onClick={handlePlusOneClick}
-					>
-						{t("series.plusOneEp")}
-					</button>
-				)}
-
-				{badges.showOwnedFormat && item.mediaFormat && item.mediaFormat !== "Streaming" && (
+						{item.seenInCinema && (
+							<span className="cvh-pill cvh-pill-cinema" title={t("cinema.badge")}>
+								<TicketIcon size={11} />
+								{item.cinemaFormat || t("cinema.badge")}
+							</span>
+						)}
+						{badges.showOwnedFormat && item.mediaFormat && item.mediaFormat !== "Streaming" && (
 							<span className="cvh-pill cvh-pill-owned">
 								<DiscIcon size={11} />
 								{item.mediaFormat}
@@ -369,9 +367,25 @@ const MediaCardInner: React.FC<MediaCardProps> = ({
 					</button>
 				)}
 
-				{badges.showOwnedFormat && item.mediaFormat && item.mediaFormat !== "Streaming" && (
+				{(item.seenInCinema ||
+					(badges.showOwnedFormat &&
+						item.mediaFormat &&
+						item.mediaFormat !== "Streaming")) && (
 					<div className="cvh-poster-bottom-badges">
-						<span className="cvh-pill cvh-pill-owned">{item.mediaFormat}</span>
+						{item.seenInCinema && (
+							<span
+								className="cvh-pill cvh-pill-cinema"
+								title={item.cinemaFormat || t("cinema.badge")}
+							>
+								<TicketIcon size={10} />
+								{item.cinemaFormat || t("cinema.badge")}
+							</span>
+						)}
+						{badges.showOwnedFormat &&
+							item.mediaFormat &&
+							item.mediaFormat !== "Streaming" && (
+								<span className="cvh-pill cvh-pill-owned">{item.mediaFormat}</span>
+							)}
 					</div>
 				)}
 

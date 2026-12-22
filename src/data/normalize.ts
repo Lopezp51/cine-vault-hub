@@ -141,6 +141,14 @@ export function normalizeWatchLog(raw: unknown): WatchLogEntry[] {
 			rating,
 			rewatch: asBoolean(rec.rewatch ?? rec.reassistido, false),
 			note: asString(rec.note ?? rec.observacao ?? rec.review),
+			inCinema: asBoolean(
+				rec.cinema ?? rec.in_cinema ?? rec.no_cinema ?? rec.theater,
+				false
+			)
+				? true
+				: undefined,
+			cinemaFormat: asString(rec.cinema_format ?? rec.formato_cinema ?? rec.sala),
+			cinemaVenue: asString(rec.cinema_venue ?? rec.cinema_nome ?? rec.venue),
 		});
 	}
 	return entries.sort((a, b) => a.date.localeCompare(b.date));
@@ -181,6 +189,19 @@ export function normalizeMediaItem(
 	const lastWatched =
 		asString(firstDefined(fm, ["last_watched", "ultimo_assistido", "watched_date"])) ??
 		watchLog[watchLog.length - 1]?.date;
+
+	const latestCinemaLog = [...watchLog].reverse().find((e) => e.inCinema);
+	const seenInCinema =
+		asBoolean(
+			firstDefined(fm, ["seen_in_cinema", "cinema", "no_cinema", "in_cinema", "theater"]),
+			false
+		) || Boolean(latestCinemaLog);
+	const cinemaFormat =
+		asString(firstDefined(fm, ["cinema_format", "formato_cinema", "sala"])) ??
+		latestCinemaLog?.cinemaFormat;
+	const cinemaVenue =
+		asString(firstDefined(fm, ["cinema_venue", "cinema_nome", "venue"])) ??
+		latestCinemaLog?.cinemaVenue;
 
 	const mediaFormat = normalizeMediaFormat(
 		firstDefined(fm, ["media_format", "formato", "midia", "mídia"])
@@ -229,6 +250,9 @@ export function normalizeMediaItem(
 		firstWatched,
 		lastWatched,
 		watchLog,
+		seenInCinema,
+		cinemaFormat,
+		cinemaVenue,
 
 		owned,
 		mediaFormat,
@@ -332,6 +356,9 @@ export function mediaItemToEditable(item: MediaItem): MediaEditableFields {
 		watchCount: item.watchCount,
 		firstWatched: item.firstWatched,
 		lastWatched: item.lastWatched,
+		seenInCinema: item.seenInCinema,
+		cinemaFormat: item.cinemaFormat,
+		cinemaVenue: item.cinemaVenue,
 
 		owned: item.owned,
 		mediaFormat: item.mediaFormat,
@@ -454,10 +481,36 @@ export function applyEditableFieldsToFrontmatter(
 				const entryStars = toStars(entry.rating);
 				if (entryStars !== undefined) rec.stars = entryStars;
 				if (entry.rewatch) rec.rewatch = true;
+				if (entry.inCinema) rec.cinema = true;
+				if (entry.cinemaFormat?.trim()) rec.cinema_format = entry.cinemaFormat.trim();
+				if (entry.cinemaVenue?.trim()) rec.cinema_venue = entry.cinemaVenue.trim();
 				if (entry.note?.trim()) rec.note = entry.note.trim();
 				return rec;
 			});
 		setOrDelete("watch_log", serializedLog, ["diario", "diary"]);
+	}
+
+	if (fields.seenInCinema !== undefined) {
+		setOrDelete("seen_in_cinema", fields.seenInCinema ? true : undefined, [
+			"cinema",
+			"no_cinema",
+			"in_cinema",
+			"theater",
+		]);
+	}
+	if (fields.cinemaFormat !== undefined || fields.seenInCinema === false) {
+		setOrDelete(
+			"cinema_format",
+			fields.seenInCinema === false ? undefined : cleanString(fields.cinemaFormat),
+			["formato_cinema", "sala"]
+		);
+	}
+	if (fields.cinemaVenue !== undefined || fields.seenInCinema === false) {
+		setOrDelete(
+			"cinema_venue",
+			fields.seenInCinema === false ? undefined : cleanString(fields.cinemaVenue),
+			["cinema_nome", "venue"]
+		);
 	}
 
 	setOrDelete("owned", fields.owned ? true : undefined, ["possui", "na_estante"]);

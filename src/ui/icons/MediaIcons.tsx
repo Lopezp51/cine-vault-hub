@@ -416,3 +416,39 @@ export const LayersIcon: React.FC<IconProps> = ({ size = 14, className }) => (
 		<polyline points="2 12 12 17 22 12" />
 	</svg>
 );
+
+export const TicketIcon: React.FC<IconProps> = ({ size = 14, className }) => (
+	<svg {...baseSvgProps(size, className)}>
+		<path d="M3 9a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v1.5a1.5 1.5 0 0 0 0 3V15a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1.5a1.5 1.5 0 0 0 0-3V9z" />
+		<line x1="10" y1="7" x2="10" y2="17" strokeDasharray="2 2" />
+	</svg>
+);
+
+export const ZapIcon: React.FC<IconProps> = ({ size = 14, className }) => (
+	<svg {...baseSvgProps(size, className)}>
+		<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+	</svg>
+);
+
+export const BarChartIcon: React.FC<IconProps> = ({ size = 14, className }) => (
+	<svg {...baseSvgProps(size, className)}>
+		<line x1="18" y1="20" x2="18" y2="10" />
+		<line x1="12" y1="20" x2="12" y2="4" />
+		<line x1="6" y1="20" x2="6" y2="14" />
+	</svg>
+);
+
+export const UndoIcon: React.FC<IconProps> = ({ size = 14, className }) => (
+	<svg {...baseSvgProps(size, className)}>
+		<polyline points="9 14 4 9 9 4" />
+		<path d="M20 20v-7a4 4 0 0 0-4-4H4" />
+	</svg>
+);
+
+export const DownloadIcon: React.FC<IconProps> = ({ size = 14, className }) => (
+	<svg {...baseSvgProps(size, className)}>
+		<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+		<polyline points="7 10 12 15 17 10" />
+		<line x1="12" y1="15" x2="12" y2="3" />
+	</svg>
+);

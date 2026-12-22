@@ -29,6 +29,8 @@ import {
 	PlusIcon,
 	RepeatIcon,
 	SearchIcon,
+	SparklesIcon,
+	TicketIcon,
 	TrashIcon,
 	ViewModeIcon,
 } from "../icons/MediaIcons";
@@ -40,6 +42,7 @@ export interface DiaryViewProps {
 	items: MediaItem[];
 	onSelectItem: (item: MediaItem) => void;
 	onPatchItem: (filePath: string, patch: Partial<MediaEditableFields>) => void;
+	onOpenWrapped?: (year: number | "all") => void;
 }
 
 type DiaryDisplayMode = "timeline" | "calendar" | "posters";
@@ -58,12 +61,14 @@ export const DiaryView: React.FC<DiaryViewProps> = ({
 	items,
 	onSelectItem,
 	onPatchItem,
+	onOpenWrapped,
 }) => {
 	const { t, locale, mediaTypeLabel } = useI18n();
 	const [displayMode, setDisplayMode] = useState<DiaryDisplayMode>("timeline");
 	const [selectedYear, setSelectedYear] = useState<number | "all">("all");
 	const [selectedMonth, setSelectedMonth] = useState<number | "all">("all");
 	const [onlyRewatches, setOnlyRewatches] = useState(false);
+	const [onlyCinema, setOnlyCinema] = useState(false);
 	const [searchQuery, setSearchQuery] = useState("");
 	const [showLogModal, setShowLogModal] = useState(false);
 
@@ -104,9 +109,10 @@ export const DiaryView: React.FC<DiaryViewProps> = ({
 				year: selectedYear,
 				month: selectedMonth,
 				onlyRewatches,
+				onlyCinema,
 				searchQuery,
 			}),
-		[allEntries, selectedYear, selectedMonth, onlyRewatches, searchQuery]
+		[allEntries, selectedYear, selectedMonth, onlyRewatches, onlyCinema, searchQuery]
 	);
 
 	const monthGroups = useMemo(
@@ -178,14 +184,33 @@ export const DiaryView: React.FC<DiaryViewProps> = ({
 					<h2 className="cvh-section-heading">{t("diary.title")}</h2>
 					<p className="cvh-muted">{t("diary.subtitle")}</p>
 				</div>
-				<button
-					type="button"
-					className="cvh-btn-primary cvh-btn-sm"
-					onClick={() => setShowLogModal(true)}
-				>
-					<PlusIcon size={14} />
-					<span>{t("diary.logButton")}</span>
-				</button>
+				<div className="cvh-diary-header-actions">
+					{onOpenWrapped && (
+						<button
+							type="button"
+							className="cvh-btn-secondary cvh-btn-sm"
+							onClick={() => onOpenWrapped(selectedYear)}
+						>
+							<SparklesIcon size={14} />
+							<span>
+								{t("cinema.openWrapped", {
+									year:
+										selectedYear === "all"
+											? heatmapYear
+											: selectedYear,
+								})}
+							</span>
+						</button>
+					)}
+					<button
+						type="button"
+						className="cvh-btn-primary cvh-btn-sm"
+						onClick={() => setShowLogModal(true)}
+					>
+						<PlusIcon size={14} />
+						<span>{t("diary.logButton")}</span>
+					</button>
+				</div>
 			</header>
 
 			{/* Bento Overview: Annual Heatmap + Monthly Pace | KPIs + Rating Histogram */}
@@ -311,6 +336,18 @@ export const DiaryView: React.FC<DiaryViewProps> = ({
 						</div>
 					</div>
 
+					<div className="cvh-diary-cinema-strip">
+						<span className="cvh-pill cvh-pill-cinema">
+							<TicketIcon size={12} />
+							<span>
+								{t("cinema.kpiTrips")}: <strong>{stats.cinemaSessions}</strong>
+							</span>
+						</span>
+						<span className="cvh-muted">
+							{t("diary.kpi.unique")}: {stats.uniqueTitles}
+						</span>
+					</div>
+
 					{/* Rating Histogram */}
 					<div className="cvh-star-hist">
 						<span className="cvh-panel-kicker">{t("diary.starDistribution")}</span>
@@ -413,6 +450,15 @@ export const DiaryView: React.FC<DiaryViewProps> = ({
 					>
 						<RepeatIcon size={13} />
 						<span>{t("diary.onlyRewatches")}</span>
+					</button>
+
+					<button
+						type="button"
+						className={`cvh-toggle-chip ${onlyCinema ? "is-cinema-active" : ""}`}
+						onClick={() => setOnlyCinema((v) => !v)}
+					>
+						<TicketIcon size={13} />
+						<span>{t("cinema.onlyCinema")}</span>
 					</button>
 				</div>
 			</div>
@@ -570,6 +616,14 @@ export const DiaryView: React.FC<DiaryViewProps> = ({
 													<RepeatIcon size={11} />
 												</span>
 											)}
+											{entry.inCinema && (
+												<span
+													className="cvh-diary-poster-cinema"
+													title={entry.cinemaFormat || t("cinema.badge")}
+												>
+													<TicketIcon size={11} />
+												</span>
+											)}
 										</div>
 										<div className="cvh-poster-meta">
 											<h4 className="cvh-card-title">{entry.item.title}</h4>
@@ -669,6 +723,20 @@ export const DiaryView: React.FC<DiaryViewProps> = ({
 														<span className="cvh-pill cvh-pill-rewatch">
 															<RepeatIcon size={11} />
 															<span>{t("diary.rewatchTag")}</span>
+														</span>
+													)}
+													{entry.inCinema && (
+														<span className="cvh-pill cvh-pill-cinema">
+															<TicketIcon size={11} />
+															<span>
+																{[
+																	entry.cinemaFormat ||
+																		t("cinema.badge"),
+																	entry.cinemaVenue,
+																]
+																	.filter(Boolean)
+																	.join(" · ")}
+															</span>
 														</span>
 													)}
 												</div>

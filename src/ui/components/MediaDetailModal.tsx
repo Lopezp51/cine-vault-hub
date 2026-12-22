@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { App, Notice } from "obsidian";
 import {
+	CINEMA_FORMATS,
 	CONCRETE_MEDIA_TYPES,
 	MEDIA_FORMATS,
 	WATCH_STATUSES,
@@ -51,6 +52,7 @@ import {
 	RepeatIcon,
 	SparklesIcon,
 	StatusIcon,
+	TicketIcon,
 } from "../icons/MediaIcons";
 import { RatingBadge, RatingEditor } from "./RatingControl";
 import { MediaNotebookPanel } from "./MediaNotebookPanel";
@@ -184,6 +186,7 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 	const activeRating = draft.rating;
 	const activeFavorite = draft.favorite;
 	const activeOwned = draft.owned;
+	const activeCinema = Boolean(draft.seenInCinema);
 	const activeNotebook = draft.notebookEnabled;
 	const palette = CATEGORY_THEME_PALETTES[activeType];
 
@@ -670,6 +673,22 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 									/>
 								</button>
 
+								<button
+									type="button"
+									className={`cvh-switch-tile ${activeCinema ? "is-cinema-on" : ""}`}
+									onClick={() =>
+										void quickSavePatch({ seenInCinema: !activeCinema })
+									}
+								>
+									<span className="cvh-switch-tile-left">
+										<TicketIcon size={15} />
+										<span>{t("cinema.toggleLabel")}</span>
+									</span>
+									<span
+										className={`cvh-pill-switch ${activeCinema ? "is-on is-cinema" : ""}`}
+									/>
+								</button>
+
 								{settings.liveNotebookFeatureEnabled && (
 									<button
 										type="button"
@@ -1042,6 +1061,24 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 													</span>
 												</div>
 											)}
+											{activeCinema && (
+												<div className="cvh-meta-item">
+													<span className="cvh-panel-kicker">
+														{t("cinema.badge")}
+													</span>
+													<span className="cvh-pill cvh-pill-cinema">
+														<TicketIcon size={11} />
+														<span>
+															{[
+																draft.cinemaFormat || t("cinema.badge"),
+																draft.cinemaVenue,
+															]
+																.filter(Boolean)
+																.join(" · ")}
+														</span>
+													</span>
+												</div>
+											)}
 										</div>
 									)
 								) : (
@@ -1105,6 +1142,52 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 												className="cvh-input"
 											/>
 										</label>
+										<label className="cvh-field">
+											<span>{t("cinema.formatLabel")}</span>
+											<input
+												type="text"
+												list="cvh-cinema-formats-list"
+												placeholder={t("cinema.formatPlaceholder")}
+												value={draft.cinemaFormat ?? ""}
+												onChange={(e) => {
+													const val = e.target.value;
+													setDraft((prev) => ({
+														...prev,
+														cinemaFormat: val,
+														seenInCinema:
+															val.trim().length > 0
+																? true
+																: prev.seenInCinema,
+													}));
+												}}
+												className="cvh-input"
+											/>
+											<datalist id="cvh-cinema-formats-list">
+												{CINEMA_FORMATS.map((fmt) => (
+													<option key={fmt} value={fmt} />
+												))}
+											</datalist>
+										</label>
+										<label className="cvh-field">
+											<span>{t("cinema.venueLabel")}</span>
+											<input
+												type="text"
+												placeholder={t("cinema.venuePlaceholder")}
+												value={draft.cinemaVenue ?? ""}
+												onChange={(e) => {
+													const val = e.target.value;
+													setDraft((prev) => ({
+														...prev,
+														cinemaVenue: val,
+														seenInCinema:
+															val.trim().length > 0
+																? true
+																: prev.seenInCinema,
+													}));
+												}}
+												className="cvh-input"
+											/>
+										</label>
 									</div>
 								)}
 
@@ -1129,6 +1212,15 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 															<span className="cvh-pill cvh-pill-rewatch">
 																<RepeatIcon size={10} />
 																<span>{t("diary.rewatchTag")}</span>
+															</span>
+														)}
+														{entry.inCinema && (
+															<span className="cvh-pill cvh-pill-cinema">
+																<TicketIcon size={10} />
+																<span>
+																	{entry.cinemaFormat ||
+																		t("cinema.badge")}
+																</span>
 															</span>
 														)}
 														{entry.rating !== undefined && (

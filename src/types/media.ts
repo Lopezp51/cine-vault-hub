@@ -58,11 +58,22 @@ export const MEDIA_FORMATS: readonly MediaFormat[] = [
 	"Boxset",
 ] as const;
 
+export const CINEMA_FORMATS: readonly string[] = [
+	"2D",
+	"IMAX",
+	"3D",
+	"Dolby Cinema",
+	"4DX",
+	"VIP",
+	"MacroXE",
+	"Drive-In",
+] as const;
+
 export type RatingDisplayMode = "stars" | "ten" | "both";
 
 export type ViewMode = "poster" | "wide" | "compact";
 
-export type HubTab = "showcase" | "library" | "diary" | "lists";
+export type HubTab = "showcase" | "library" | "diary" | "lists" | "analytics";
 
 export type MediaSortKey =
 	| "recent"
@@ -102,6 +113,9 @@ export interface WatchLogEntry {
 	rating?: number;
 	rewatch: boolean;
 	note?: string;
+	inCinema?: boolean;
+	cinemaFormat?: string;
+	cinemaVenue?: string;
 }
 
 export interface MediaItem {
@@ -137,6 +151,9 @@ export interface MediaItem {
 	firstWatched?: string;
 	lastWatched?: string;
 	watchLog: WatchLogEntry[];
+	seenInCinema: boolean;
+	cinemaFormat?: string;
+	cinemaVenue?: string;
 
 	// Physical collection & spending
 	owned: boolean;
@@ -191,6 +208,9 @@ export interface MediaEditableFields {
 	firstWatched?: string;
 	lastWatched?: string;
 	watchLog?: WatchLogEntry[];
+	seenInCinema?: boolean;
+	cinemaFormat?: string;
+	cinemaVenue?: string;
 
 	owned: boolean;
 	mediaFormat?: MediaFormat;

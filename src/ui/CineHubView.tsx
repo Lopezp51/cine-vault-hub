@@ -10,6 +10,8 @@ export class CineHubView extends ItemView {
 	private plugin: CineVaultHubPlugin;
 	private pendingOpenAddModal = false;
 	private pendingOpenImportModal = false;
+	private pendingOpenTriageModal = false;
+	private pendingOpenWrappedModal = false;
 
 	constructor(leaf: WorkspaceLeaf, plugin: CineVaultHubPlugin) {
 		super(leaf);
@@ -46,6 +48,16 @@ export class CineHubView extends ItemView {
 		this.renderApp();
 	}
 
+	openTriageModal(): void {
+		this.pendingOpenTriageModal = true;
+		this.renderApp();
+	}
+
+	openWrappedModal(): void {
+		this.pendingOpenWrappedModal = true;
+		this.renderApp();
+	}
+
 	private openPluginSettings = (): void => {
 		const settingApi = (
 			this.app as unknown as {
@@ -73,6 +85,14 @@ export class CineHubView extends ItemView {
 				initialOpenImportModal={this.pendingOpenImportModal}
 				onConsumeOpenImportModal={() => {
 					this.pendingOpenImportModal = false;
+				}}
+				initialOpenTriageModal={this.pendingOpenTriageModal}
+				onConsumeOpenTriageModal={() => {
+					this.pendingOpenTriageModal = false;
+				}}
+				initialOpenWrappedModal={this.pendingOpenWrappedModal}
+				onConsumeOpenWrappedModal={() => {
+					this.pendingOpenWrappedModal = false;
 				}}
 				onOpenSettings={this.openPluginSettings}
 			/>
