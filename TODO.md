@@ -17,11 +17,11 @@
   - [x] Aba Diário cronológico com registro rápido de sessões/rewatches
   - [x] Progresso rápido de episódios (`+1 ep`) e banner de Franquia/Saga
   - [x] Listas Curadas / Prateleiras & Rankings com Drag & Drop
-- [ ] **Fase 4 — Triagem Rápida, Retrospectiva Anual & Analytics v2 (`v1.0.0`)**
-  - [ ] Triagem Flashcard (`1`–`9`) + Lote com pilha de Desfazer (`Ctrl+Z`)
-  - [ ] Retrospectiva Anual (Wrapped) exportável para `.md`
-  - [ ] Analytics v2 (4 abas clicáveis)
-  - [ ] Opção de marcar **No Cinema** (ex.: sessão vista no cinema / IMAX / sala) nas obras e no Diário, com badge dedicado e contagem de idas ao cinema
-- [ ] **Revisão Final — Tela Principal & Gráfico de Conexões**
-  - [ ] Revisar layout, seções e ressalvas visuais da tela principal (Vitrine / Hub) após concluir todas as fases
+- [x] **Fase 4 — Triagem Rápida, Retrospectiva Anual & Analytics v2 (`v0.4.0`)**
+  - [x] Triagem Flashcard (`1`–`9`) + Lote com pilha de Desfazer (`Ctrl+Z`)
+  - [x] Retrospectiva Anual (Wrapped) exportável para `.md`
+  - [x] Analytics v2 (4 abas clicáveis)
+  - [x] Opção de marcar **No Cinema** (ex.: sessão vista no cinema / IMAX / sala) nas obras e no Diário, com badge dedicado e contagem de idas ao cinema
+- [ ] **Revisão Final — Polimento de Telas & Gráfico de Conexões (`v1.0.0`)**
+  - [ ] Refinar visual e UX das telas (começando por Analytics v2, depois Vitrine e demais abas)
   - [ ] Evoluir o **Gráfico das Conexões** (substituir/aprimorar a visualização simples atual por um grafo rico de conexões entre obras, franquias, diretores e elenco)
