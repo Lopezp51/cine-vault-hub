@@ -26,6 +26,7 @@ export interface MediaFilterState {
 	source: string | null;
 	status: WatchStatus | "all";
 	genre: string | "all";
+	franchise: string | "all";
 	onlyFavorites: boolean;
 	onlyOwned: boolean;
 	minRating: number;
@@ -38,6 +39,7 @@ export const DEFAULT_FILTER_STATE: MediaFilterState = {
 	source: null,
 	status: "all",
 	genre: "all",
+	franchise: "all",
 	onlyFavorites: false,
 	onlyOwned: false,
 	minRating: 0,
@@ -51,6 +53,7 @@ export function hasActiveFilters(state: MediaFilterState): boolean {
 		state.source !== null ||
 		state.status !== "all" ||
 		state.genre !== "all" ||
+		state.franchise !== "all" ||
 		state.onlyFavorites ||
 		state.onlyOwned ||
 		state.minRating > 0 ||
@@ -210,12 +213,17 @@ export function filterAndSortMedia(
 ): MediaItem[] {
 	const queryLower = state.searchQuery.trim().toLowerCase();
 	const genreLower = state.genre === "all" ? "" : state.genre.toLowerCase();
+	const franchiseLower =
+		state.franchise && state.franchise !== "all" ? state.franchise.trim().toLowerCase() : "";
 
 	const filtered = items.filter((item) => {
 		if (state.type !== "all" && item.type !== state.type) return false;
 		if (state.source && !matchesSource(item, state.source)) return false;
 		if (state.status !== "all" && item.status !== state.status) return false;
 		if (genreLower && !item.genres.some((g) => g.trim().toLowerCase() === genreLower)) {
+			return false;
+		}
+		if (franchiseLower && (item.franchise ?? "").trim().toLowerCase() !== franchiseLower) {
 			return false;
 		}
 		if (state.onlyFavorites && !item.favorite) return false;
