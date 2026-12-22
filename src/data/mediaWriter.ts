@@ -322,3 +322,18 @@ export async function deleteCuratedListNote(app: App, filePath: string): Promise
 	if (!(abstract instanceof TFile)) return;
 	await app.vault.trash(abstract, true);
 }
+
+export async function createWrappedMarkdownNote(
+	app: App,
+	baseName: string,
+	markdown: string,
+	settings: CineVaultSettings
+): Promise<TFile> {
+	const folder = normalizePath(settings.listsFolder.trim() || "Listas");
+	await ensureFolderExists(app, folder);
+	const filePath = getUniqueMarkdownPath(app, folder, baseName);
+	const file = await app.vault.create(filePath, markdown);
+	const leaf = app.workspace.getLeaf(true);
+	await leaf.openFile(file);
+	return file;
+}

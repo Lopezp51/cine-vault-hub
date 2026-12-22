@@ -15,6 +15,9 @@ export interface DiaryTimelineEntry {
 	day: number;
 	rating?: number;
 	rewatch: boolean;
+	inCinema: boolean;
+	cinemaFormat?: string;
+	cinemaVenue?: string;
 	note?: string;
 	/** True when synthesized from `lastWatched` because `watch_log` is empty. */
 	synthetic: boolean;
@@ -34,6 +37,7 @@ export interface DiaryStats {
 	totalSessions: number;
 	uniqueTitles: number;
 	rewatches: number;
+	cinemaSessions: number;
 	avgRating: number | null;
 	totalRuntimeMin: number;
 	starHistogram: Array<{ bucket: number; count: number }>;
@@ -69,6 +73,9 @@ export interface LogSessionInput {
 	date: string;
 	rating?: number;
 	rewatch: boolean;
+	inCinema?: boolean;
+	cinemaFormat?: string;
+	cinemaVenue?: string;
 	note?: string;
 	updateItemRating?: boolean;
 }
@@ -107,6 +114,9 @@ export function buildDiaryTimeline(items: MediaItem[]): DiaryTimelineEntry[] {
 					day: parts.day,
 					rating: log.rating ?? item.rating,
 					rewatch: log.rewatch,
+					inCinema: Boolean(log.inCinema),
+					cinemaFormat: log.cinemaFormat ?? (log.inCinema ? item.cinemaFormat : undefined),
+					cinemaVenue: log.cinemaVenue ?? (log.inCinema ? item.cinemaVenue : undefined),
 					note: log.note,
 					synthetic: false,
 					logIndex: idx,
@@ -124,6 +134,9 @@ export function buildDiaryTimeline(items: MediaItem[]): DiaryTimelineEntry[] {
 				day: parts.day,
 				rating: item.rating,
 				rewatch: item.watchCount > 1,
+				inCinema: item.seenInCinema,
+				cinemaFormat: item.seenInCinema ? item.cinemaFormat : undefined,
+				cinemaVenue: item.seenInCinema ? item.cinemaVenue : undefined,
 				synthetic: true,
 			});
 		}
@@ -151,6 +164,7 @@ export function filterDiaryEntries(
 		year?: number | "all";
 		month?: number | "all";
 		onlyRewatches?: boolean;
+		onlyCinema?: boolean;
 		searchQuery?: string;
 	}
 ): DiaryTimelineEntry[] {
@@ -163,8 +177,9 @@ export function filterDiaryEntries(
 			return false;
 		}
 		if (options.onlyRewatches && !entry.rewatch) return false;
+		if (options.onlyCinema && !entry.inCinema) return false;
 		if (q) {
-			const hay = `${entry.item.title} ${entry.item.originalTitle ?? ""} ${entry.item.directors.join(" ")} ${entry.note ?? ""} ${entry.date}`.toLowerCase();
+			const hay = `${entry.item.title} ${entry.item.originalTitle ?? ""} ${entry.item.directors.join(" ")} ${entry.note ?? ""} ${entry.cinemaFormat ?? ""} ${entry.cinemaVenue ?? ""} ${entry.date}`.toLowerCase();
 			if (!hay.includes(q)) return false;
 		}
 		return true;
@@ -237,6 +252,7 @@ export function groupDiaryByMonth(
 export function computeDiaryStats(entries: DiaryTimelineEntry[]): DiaryStats {
 	const uniqueIds = new Set<string>();
 	let rewatches = 0;
+	let cinemaSessions = 0;
 	let ratingSum = 0;
 	let ratingCount = 0;
 	let totalRuntimeMin = 0;
@@ -254,6 +270,7 @@ export function computeDiaryStats(entries: DiaryTimelineEntry[]): DiaryStats {
 	for (const e of entries) {
 		uniqueIds.add(e.item.id);
 		if (e.rewatch) rewatches += 1;
+		if (e.inCinema) cinemaSessions += 1;
 		if (e.item.runtimeMin && e.item.runtimeMin > 0) {
 			totalRuntimeMin += e.item.runtimeMin;
 		}
@@ -288,6 +305,7 @@ export function computeDiaryStats(entries: DiaryTimelineEntry[]): DiaryStats {
 		totalSessions: entries.length,
 		uniqueTitles: uniqueIds.size,
 		rewatches,
+		cinemaSessions,
 		avgRating: ratingCount > 0 ? Math.round((ratingSum / ratingCount) * 10) / 10 : null,
 		totalRuntimeMin,
 		starHistogram: [1, 2, 3, 4, 5].map((bucket) => ({
@@ -403,10 +421,15 @@ export function buildLogSessionPatch(
 	input: LogSessionInput
 ): Partial<MediaEditableFields> {
 	const cleanDate = input.date.trim().slice(0, 10);
+	const cleanCinemaFormat = input.inCinema ? input.cinemaFormat?.trim() || undefined : undefined;
+	const cleanCinemaVenue = input.inCinema ? input.cinemaVenue?.trim() || undefined : undefined;
 	const newEntry: WatchLogEntry = {
 		date: cleanDate,
 		rating: input.rating,
 		rewatch: input.rewatch,
+		inCinema: input.inCinema ? true : undefined,
+		cinemaFormat: cleanCinemaFormat,
+		cinemaVenue: cleanCinemaVenue,
 		note: input.note?.trim() || undefined,
 	};
 
@@ -439,6 +462,12 @@ export function buildLogSessionPatch(
 		firstWatched,
 		lastWatched,
 	};
+
+	if (input.inCinema) {
+		patch.seenInCinema = true;
+		if (cleanCinemaFormat) patch.cinemaFormat = cleanCinemaFormat;
+		if (cleanCinemaVenue) patch.cinemaVenue = cleanCinemaVenue;
+	}
 
 	if (
 		input.rating !== undefined &&

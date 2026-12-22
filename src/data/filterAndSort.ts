@@ -21,14 +21,20 @@ export interface DockSourceEntry {
 	count: number;
 }
 
+export type RuntimeBucketId = "short" | "standard" | "long" | "epic" | "unknown";
+
 export interface MediaFilterState {
 	type: MediaTypeId;
 	source: string | null;
 	status: WatchStatus | "all";
 	genre: string | "all";
 	franchise: string | "all";
+	decade: string | "all";
+	runtimeBucket: RuntimeBucketId | "all";
 	onlyFavorites: boolean;
 	onlyOwned: boolean;
+	onlyCinema: boolean;
+	onlyOwnedUnwatched: boolean;
 	minRating: number;
 	searchQuery: string;
 	sortBy: MediaSortKey;
@@ -40,8 +46,12 @@ export const DEFAULT_FILTER_STATE: MediaFilterState = {
 	status: "all",
 	genre: "all",
 	franchise: "all",
+	decade: "all",
+	runtimeBucket: "all",
 	onlyFavorites: false,
 	onlyOwned: false,
+	onlyCinema: false,
+	onlyOwnedUnwatched: false,
 	minRating: 0,
 	searchQuery: "",
 	sortBy: "recent",
@@ -54,11 +64,25 @@ export function hasActiveFilters(state: MediaFilterState): boolean {
 		state.status !== "all" ||
 		state.genre !== "all" ||
 		state.franchise !== "all" ||
+		state.decade !== "all" ||
+		state.runtimeBucket !== "all" ||
 		state.onlyFavorites ||
 		state.onlyOwned ||
+		state.onlyCinema ||
+		state.onlyOwnedUnwatched ||
 		state.minRating > 0 ||
 		state.searchQuery.trim().length > 0
 	);
+}
+
+export function classifyRuntimeBucket(runtimeMin?: number): RuntimeBucketId {
+	if (typeof runtimeMin !== "number" || !Number.isFinite(runtimeMin) || runtimeMin <= 0) {
+		return "unknown";
+	}
+	if (runtimeMin < 90) return "short";
+	if (runtimeMin <= 130) return "standard";
+	if (runtimeMin <= 170) return "long";
+	return "epic";
 }
 
 export function buildDockLevel1(items: MediaItem[]): {
@@ -184,6 +208,8 @@ function matchesSearch(item: MediaItem, queryLower: string): boolean {
 		item.year ? String(item.year) : "",
 		item.store ?? "",
 		item.edition ?? "",
+		item.cinemaFormat ?? "",
+		item.cinemaVenue ?? "",
 		...item.genres,
 		...item.directors,
 		...item.cast,
@@ -226,8 +252,22 @@ export function filterAndSortMedia(
 		if (franchiseLower && (item.franchise ?? "").trim().toLowerCase() !== franchiseLower) {
 			return false;
 		}
+		if (state.decade && state.decade !== "all") {
+			const itemDecade =
+				typeof item.year === "number" && Number.isFinite(item.year)
+					? `${Math.floor(Math.round(item.year) / 10) * 10}s`
+					: null;
+			if (itemDecade !== state.decade) return false;
+		}
+		if (state.runtimeBucket && state.runtimeBucket !== "all") {
+			if (classifyRuntimeBucket(item.runtimeMin) !== state.runtimeBucket) return false;
+		}
 		if (state.onlyFavorites && !item.favorite) return false;
 		if (state.onlyOwned && !item.owned) return false;
+		if (state.onlyCinema && !item.seenInCinema) return false;
+		if (state.onlyOwnedUnwatched && (!item.owned || item.status === "Assistido")) {
+			return false;
+		}
 		if (state.minRating > 0 && (item.rating ?? 0) < state.minRating) return false;
 		if (queryLower && !matchesSearch(item, queryLower)) return false;
 		return true;
