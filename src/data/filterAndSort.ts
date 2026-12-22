@@ -30,12 +30,14 @@ export interface MediaFilterState {
 	genre: string | "all";
 	franchise: string | "all";
 	decade: string | "all";
+	releaseYear: number | null;
 	runtimeBucket: RuntimeBucketId | "all";
 	onlyFavorites: boolean;
 	onlyOwned: boolean;
 	onlyCinema: boolean;
 	onlyOwnedUnwatched: boolean;
 	minRating: number;
+	exactRating: number | null;
 	searchQuery: string;
 	sortBy: MediaSortKey;
 }
@@ -47,12 +49,14 @@ export const DEFAULT_FILTER_STATE: MediaFilterState = {
 	genre: "all",
 	franchise: "all",
 	decade: "all",
+	releaseYear: null,
 	runtimeBucket: "all",
 	onlyFavorites: false,
 	onlyOwned: false,
 	onlyCinema: false,
 	onlyOwnedUnwatched: false,
 	minRating: 0,
+	exactRating: null,
 	searchQuery: "",
 	sortBy: "recent",
 };
@@ -65,12 +69,14 @@ export function hasActiveFilters(state: MediaFilterState): boolean {
 		state.genre !== "all" ||
 		state.franchise !== "all" ||
 		state.decade !== "all" ||
+		state.releaseYear !== null ||
 		state.runtimeBucket !== "all" ||
 		state.onlyFavorites ||
 		state.onlyOwned ||
 		state.onlyCinema ||
 		state.onlyOwnedUnwatched ||
 		state.minRating > 0 ||
+		state.exactRating !== null ||
 		state.searchQuery.trim().length > 0
 	);
 }
@@ -259,6 +265,11 @@ export function filterAndSortMedia(
 					: null;
 			if (itemDecade !== state.decade) return false;
 		}
+		if (state.releaseYear !== null) {
+			if (item.year === undefined || Math.round(item.year) !== state.releaseYear) {
+				return false;
+			}
+		}
 		if (state.runtimeBucket && state.runtimeBucket !== "all") {
 			if (classifyRuntimeBucket(item.runtimeMin) !== state.runtimeBucket) return false;
 		}
@@ -267,6 +278,11 @@ export function filterAndSortMedia(
 		if (state.onlyCinema && !item.seenInCinema) return false;
 		if (state.onlyOwnedUnwatched && (!item.owned || item.status === "Assistido")) {
 			return false;
+		}
+		if (state.exactRating !== null) {
+			if (item.rating === undefined || Math.abs(item.rating - state.exactRating) > 0.25) {
+				return false;
+			}
 		}
 		if (state.minRating > 0 && (item.rating ?? 0) < state.minRating) return false;
 		if (queryLower && !matchesSearch(item, queryLower)) return false;

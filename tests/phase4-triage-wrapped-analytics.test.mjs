@@ -334,3 +334,132 @@ test("analytics v2 computes all 4 tabs including spending, watchlist health and 
 	assert.equal(analytics.patterns.avgRatingCinema, 10);
 	assert.equal(analytics.patterns.cinemaFormats[0].format, "IMAX");
 });
+
+test("analytics v2.1 supports watched scope, 10-bar half-star histogram, cast rankings, milestones and exact filters", async () => {
+	const { computeAnalyticsReport } = await importTs("src/data/analytics.ts");
+	const { DEFAULT_FILTER_STATE, filterAndSortMedia, hasActiveFilters } =
+		await importTs("src/data/filterAndSort.ts");
+
+	const items = [
+		makeItem({
+			filePath: "Filmes/A.md",
+			title: "Film A",
+			year: 1995,
+			status: "Assistido",
+			rating: 7, // 3.5★
+			runtimeMin: 120,
+			genres: ["Sci-Fi"],
+			directors: ["Dir One"],
+			cast: ["Actor X", "Actor Y"],
+			watchCount: 2,
+		}),
+		makeItem({
+			filePath: "Filmes/B.md",
+			title: "Film B",
+			year: 1999,
+			status: "Assistido",
+			rating: 9, // 4.5★
+			runtimeMin: 150,
+			genres: ["Sci-Fi"],
+			directors: ["Dir One"],
+			cast: ["Actor X"],
+			watchCount: 1,
+		}),
+		makeItem({
+			filePath: "Filmes/C.md",
+			title: "Film C",
+			year: 1997,
+			status: "Assistido",
+			rating: 9, // 4.5★
+			runtimeMin: 90,
+			genres: ["Sci-Fi"],
+			directors: ["Dir One"],
+			cast: ["Actor X"],
+			watchCount: 1,
+		}),
+		makeItem({
+			filePath: "Filmes/D.md",
+			title: "Watchlist Only",
+			year: 2024,
+			status: "Watchlist",
+			watchCount: 0,
+			runtimeMin: 100,
+			genres: ["Horror"],
+			directors: ["Dir WL"],
+			cast: ["Actor WL"],
+		}),
+	];
+
+	const watchedReport = computeAnalyticsReport(items, "watched");
+	assert.equal(watchedReport.overview.totalItems, 3);
+	assert.equal(watchedReport.overview.vaultTotalItems, 4);
+	assert.equal(watchedReport.overview.topGenres.length, 1); // Excludes Watchlist "Horror"
+	assert.equal(watchedReport.overview.halfStarHistogram.length, 10);
+	assert.equal(watchedReport.overview.modeStars?.stars, 4.5);
+	assert.equal(watchedReport.overview.avgStars, 4.17);
+	assert.equal(watchedReport.overview.topCast[0].name, "Actor X");
+	assert.equal(watchedReport.overview.topCast[0].count, 3);
+	assert.equal(watchedReport.overview.milestones.goldenDecade?.decade, "1990s");
+	assert.equal(watchedReport.overview.milestones.oldest?.year, 1995);
+	assert.equal(watchedReport.overview.milestones.longest?.runtimeMin, 150);
+
+	// Exact rating & releaseYear filters
+	const exactFilter = { ...DEFAULT_FILTER_STATE, exactRating: 7 };
+	assert.equal(hasActiveFilters(exactFilter), true);
+	assert.equal(filterAndSortMedia(items, exactFilter).length, 1);
+	assert.equal(filterAndSortMedia(items, exactFilter)[0].title, "Film A");
+
+	const yearFilter = { ...DEFAULT_FILTER_STATE, releaseYear: 1999 };
+	assert.equal(hasActiveFilters(yearFilter), true);
+	assert.equal(filterAndSortMedia(items, yearFilter)[0].title, "Film B");
+});
+
+test("case-insensitive genre merging and wrapped v2 delta + half-star histogram + cast posters work cleanly", async () => {
+	const { computeAnalyticsReport } = await importTs("src/data/analytics.ts");
+	const { computeWrappedReport } = await importTs("src/data/wrapped.ts");
+
+	const items = [
+		makeItem({
+			filePath: "Filmes/1.md",
+			title: "Duna 3",
+			year: 2026,
+			rating: 10,
+			genres: ["Ficção científica"],
+			directors: ["Denis Villeneuve"],
+			cast: ["Timothée Chalamet"],
+			seenInCinema: true,
+			watchLog: [{ date: "2026-12-18", rating: 10, rewatch: false, inCinema: true, note: "Épico!" }],
+		}),
+		makeItem({
+			filePath: "Filmes/2.md",
+			title: "Duna 2",
+			year: 2024,
+			rating: 9,
+			genres: ["Ficção Científica"],
+			directors: ["Denis Villeneuve"],
+			cast: ["Timothée Chalamet"],
+			watchLog: [{ date: "2026-05-20", rating: 9, rewatch: false }],
+		}),
+		makeItem({
+			filePath: "Filmes/3.md",
+			title: "Old Film",
+			year: 2005,
+			rating: 6,
+			genres: ["Ficção científica"],
+			watchLog: [{ date: "2023-04-10", rating: 6, rewatch: false }],
+		}),
+	];
+
+	const analytics = computeAnalyticsReport(items, "watched");
+	assert.equal(analytics.overview.topGenres.length, 1);
+	assert.equal(analytics.overview.topGenres[0].name, "Ficção científica");
+	assert.equal(analytics.overview.topGenres[0].count, 3);
+
+	const wrapped2026 = computeWrappedReport(items, 2026, "pt-BR");
+	assert.equal(wrapped2026.halfStarHistogram.length, 10);
+	assert.equal(wrapped2026.avgStars, 4.75);
+	assert.ok((wrapped2026.ratingDeltaStars ?? 0) > 0);
+	assert.equal(wrapped2026.cinemaTrips[0].note, "Épico!");
+	assert.equal(wrapped2026.topDirectors[0].sampleItems?.length, 2);
+	assert.equal(wrapped2026.topCast[0].sampleItems?.length, 2);
+});
