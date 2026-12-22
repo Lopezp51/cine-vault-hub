@@ -13,13 +13,15 @@
 - [x] **Fase 2 — Importador Letterboxd + TMDB API (`v0.2.0`)**
   - [x] Parser completo dos CSVs/ZIP do Letterboxd com preview e deduplicação
   - [x] Provedor TMDB (busca unificada, pôsteres/backdrops locais, temporadas e streaming BR)
-- [ ] **Fase 3 — Diário de Rewatches, Séries & Listas Curadas (`v0.3.0`)**
-  - [ ] Aba Diário cronológico com registro rápido de sessões/rewatches
-  - [ ] Progresso rápido de episódios (`+1 ep`) e banner de Franquia/Saga
-  - [ ] Listas Curadas / Prateleiras & Rankings com Drag & Drop
+- [x] **Fase 3 — Diário de Rewatches, Séries & Listas Curadas (`v0.3.0`)**
+  - [x] Aba Diário cronológico com registro rápido de sessões/rewatches
+  - [x] Progresso rápido de episódios (`+1 ep`) e banner de Franquia/Saga
+  - [x] Listas Curadas / Prateleiras & Rankings com Drag & Drop
 - [ ] **Fase 4 — Triagem Rápida, Retrospectiva Anual & Analytics v2 (`v1.0.0`)**
   - [ ] Triagem Flashcard (`1`–`9`) + Lote com pilha de Desfazer (`Ctrl+Z`)
   - [ ] Retrospectiva Anual (Wrapped) exportável para `.md`
   - [ ] Analytics v2 (4 abas clicáveis)
-- [ ] **Revisão Final — Tela Principal (Vitrine & Polimento Visual)**
-  - [ ] Revisar layout, seções e ressalvas visuais da tela principal após concluir todas as fases
+  - [ ] Opção de marcar **No Cinema** (ex.: sessão vista no cinema / IMAX / sala) nas obras e no Diário, com badge dedicado e contagem de idas ao cinema
+- [ ] **Revisão Final — Tela Principal & Gráfico de Conexões**
+  - [ ] Revisar layout, seções e ressalvas visuais da tela principal (Vitrine / Hub) após concluir todas as fases
+  - [ ] Evoluir o **Gráfico das Conexões** (substituir/aprimorar a visualização simples atual por um grafo rico de conexões entre obras, franquias, diretores e elenco)
