@@ -45,7 +45,9 @@ import {
 	ChevronRightIcon,
 	PlusIcon,
 	SettingsGearIcon,
+	TrophyIcon,
 	UploadIcon,
+	ZapIcon,
 } from "./icons/MediaIcons";
 import { FilterBar } from "./components/FilterBar";
 import { FranchiseBanner } from "./components/FranchiseBanner";
@@ -53,10 +55,13 @@ import { MediaGrid } from "./components/MediaGrid";
 import { ShowcaseView } from "./components/ShowcaseView";
 import { DiaryView } from "./components/DiaryView";
 import { ListsView } from "./components/ListsView";
+import { AnalyticsView } from "./components/AnalyticsView";
 import { MediaDetailModal } from "./components/MediaDetailModal";
 import { AddMediaModal } from "./components/AddMediaModal";
 import { LetterboxdImportModal } from "./components/LetterboxdImportModal";
 import { TmdbSyncPopover } from "./components/TmdbSyncPopover";
+import { TriageModal } from "./components/TriageModal";
+import { WrappedModal } from "./components/WrappedModal";
 
 export interface CineHubAppProps {
 	app: App;
@@ -66,6 +71,10 @@ export interface CineHubAppProps {
 	onConsumeOpenAddModal?: () => void;
 	initialOpenImportModal?: boolean;
 	onConsumeOpenImportModal?: () => void;
+	initialOpenTriageModal?: boolean;
+	onConsumeOpenTriageModal?: () => void;
+	initialOpenWrappedModal?: boolean;
+	onConsumeOpenWrappedModal?: () => void;
 	onOpenSettings?: () => void;
 }
 
@@ -84,9 +93,13 @@ function areFiltersEqual(a: MediaFilterState, b: MediaFilterState): boolean {
 		a.status === b.status &&
 		a.genre === b.genre &&
 		a.franchise === b.franchise &&
+		a.decade === b.decade &&
+		a.runtimeBucket === b.runtimeBucket &&
 		a.minRating === b.minRating &&
 		a.onlyFavorites === b.onlyFavorites &&
 		a.onlyOwned === b.onlyOwned &&
+		a.onlyCinema === b.onlyCinema &&
+		a.onlyOwnedUnwatched === b.onlyOwnedUnwatched &&
 		a.sortBy === b.sortBy
 	);
 }
@@ -107,6 +120,10 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 	onConsumeOpenAddModal,
 	initialOpenImportModal = false,
 	onConsumeOpenImportModal,
+	initialOpenTriageModal = false,
+	onConsumeOpenTriageModal,
+	initialOpenWrappedModal = false,
+	onConsumeOpenWrappedModal,
 	onOpenSettings,
 }) => {
 	const { t, locale } = useI18n();
@@ -125,6 +142,11 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 	const [viewMode, setViewMode] = useState<ViewMode>(settings.defaultViewMode);
 	const [showAddModal, setShowAddModal] = useState<boolean>(initialOpenAddModal);
 	const [showImportModal, setShowImportModal] = useState<boolean>(initialOpenImportModal);
+	const [showTriageModal, setShowTriageModal] = useState<boolean>(initialOpenTriageModal);
+	const [showWrappedModal, setShowWrappedModal] = useState<boolean>(initialOpenWrappedModal);
+	const [wrappedInitialYear, setWrappedInitialYear] = useState<number | "all" | undefined>(
+		undefined
+	);
 	const [showTmdbPopover, setShowTmdbPopover] = useState<boolean>(false);
 
 	const currentSnap = currentNavState(navHistory);
@@ -265,6 +287,24 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 		[navigateTo]
 	);
 
+	const handleApplyAnalyticsFilter = useCallback(
+		(patch: Partial<MediaFilterState>) => {
+			navigateTo({
+				tab: "library",
+				filters: { ...DEFAULT_FILTER_STATE, ...patch },
+				selectedItemId: null,
+				selectedListId: null,
+			});
+		},
+		[navigateTo]
+	);
+
+	const handleOpenWrapped = useCallback((year?: number | "all") => {
+		setShowTmdbPopover(false);
+		setWrappedInitialYear(year);
+		setShowWrappedModal(true);
+	}, []);
+
 	// Mouse side buttons (Back = 3, Forward = 4) and Alt+Left / Alt+Right keyboard navigation
 	useEffect(() => {
 		const isEventInsideHub = (target: EventTarget | null): boolean => {
@@ -278,7 +318,12 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 			if (e.button !== 3 && e.button !== 4) return;
 			if (!isEventInsideHub(e.target)) return;
 			if (
-				(e.button === 3 && (showAddModal || showImportModal || backEnabled)) ||
+				(e.button === 3 &&
+					(showAddModal ||
+						showImportModal ||
+						showTriageModal ||
+						showWrappedModal ||
+						backEnabled)) ||
 				(e.button === 4 && forwardEnabled)
 			) {
 				e.preventDefault();
@@ -301,6 +346,18 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 					e.preventDefault();
 					e.stopPropagation();
 					setShowImportModal(false);
+					return;
+				}
+				if (showTriageModal) {
+					e.preventDefault();
+					e.stopPropagation();
+					setShowTriageModal(false);
+					return;
+				}
+				if (showWrappedModal) {
+					e.preventDefault();
+					e.stopPropagation();
+					setShowWrappedModal(false);
 					return;
 				}
 				if (backEnabled) {
@@ -358,6 +415,8 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 		handleGoForward,
 		showAddModal,
 		showImportModal,
+		showTriageModal,
+		showWrappedModal,
 	]);
 
 	useEffect(() => {
@@ -377,6 +436,21 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 			onConsumeOpenImportModal?.();
 		}
 	}, [initialOpenImportModal, onConsumeOpenImportModal]);
+
+	useEffect(() => {
+		if (initialOpenTriageModal) {
+			setShowTriageModal(true);
+			onConsumeOpenTriageModal?.();
+		}
+	}, [initialOpenTriageModal, onConsumeOpenTriageModal]);
+
+	useEffect(() => {
+		if (initialOpenWrappedModal) {
+			setWrappedInitialYear(undefined);
+			setShowWrappedModal(true);
+			onConsumeOpenWrappedModal?.();
+		}
+	}, [initialOpenWrappedModal, onConsumeOpenWrappedModal]);
 
 	const refreshIndex = useCallback(() => {
 		setItems(indexVaultMedia(app, settings));
@@ -576,7 +650,12 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 		[app, handlePatchItem, t]
 	);
 
-	const hasModalOpen = Boolean(selectedItem) || showAddModal || showImportModal;
+	const hasModalOpen =
+		Boolean(selectedItem) ||
+		showAddModal ||
+		showImportModal ||
+		showTriageModal ||
+		showWrappedModal;
 	const initialAddType: ConcreteMediaType =
 		filters.type !== "all" ? filters.type : "filme";
 
@@ -585,6 +664,7 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 		{ id: "library", label: t("tabs.library") },
 		{ id: "diary", label: t("tabs.diary") },
 		{ id: "lists", label: t("tabs.lists") },
+		{ id: "analytics", label: t("tabs.analytics") },
 	];
 
 	return (
@@ -638,6 +718,31 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 				</div>
 
 				<div className="cvh-toolbar-right">
+					{items.length > 0 && (
+						<>
+							<button
+								type="button"
+								className="cvh-btn-secondary cvh-btn-sm"
+								onClick={() => {
+									setShowTmdbPopover(false);
+									setShowTriageModal(true);
+								}}
+							>
+								<ZapIcon size={14} />
+								<span>{t("toolbar.triage")}</span>
+							</button>
+
+							<button
+								type="button"
+								className="cvh-btn-secondary cvh-btn-sm"
+								onClick={() => handleOpenWrapped(undefined)}
+							>
+								<TrophyIcon size={14} />
+								<span>{t("toolbar.wrapped")}</span>
+							</button>
+						</>
+					)}
+
 					<button
 						type="button"
 						className="cvh-btn-secondary cvh-btn-sm"
@@ -735,6 +840,7 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 							items={items}
 							onSelectItem={handleSelectItem}
 							onPatchItem={handlePatchItem}
+							onOpenWrapped={(yr) => handleOpenWrapped(yr)}
 						/>
 					) : activeTab === "lists" ? (
 						<ListsView
@@ -746,6 +852,15 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 							onSelectListId={handleSelectListId}
 							onRefreshLists={refreshLists}
 							onSelectItem={handleSelectItem}
+						/>
+					) : activeTab === "analytics" ? (
+						<AnalyticsView
+							items={items}
+							settings={settings}
+							onApplyLibraryFilter={handleApplyAnalyticsFilter}
+							onSelectItem={handleSelectItem}
+							onOpenWrapped={() => handleOpenWrapped(undefined)}
+							onOpenTriage={() => setShowTriageModal(true)}
 						/>
 					) : (
 						<div className="cvh-library">
@@ -848,6 +963,28 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 					onClose={() => setShowImportModal(false)}
 					onCompleted={refreshIndex}
 					onOpenTmdbSync={() => setShowTmdbPopover(true)}
+				/>
+			)}
+
+			{showTriageModal && (
+				<TriageModal
+					app={app}
+					settings={settings}
+					items={items}
+					onClose={() => setShowTriageModal(false)}
+					onPatchItem={handlePatchItem}
+					onSelectItem={handleSelectItem}
+				/>
+			)}
+
+			{showWrappedModal && (
+				<WrappedModal
+					app={app}
+					settings={settings}
+					items={items}
+					initialYear={wrappedInitialYear}
+					onClose={() => setShowWrappedModal(false)}
+					onSelectItem={handleSelectItem}
 				/>
 			)}
 		</div>
