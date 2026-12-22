@@ -15,6 +15,7 @@ import {
 	hasActiveFilters,
 	type MediaFilterState,
 } from "../../data/filterAndSort";
+import { extractAvailableFranchises } from "../../data/seriesTracker";
 import { useI18n } from "../../i18n/react";
 import {
 	DiscIcon,
@@ -55,6 +56,10 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 		[allItems, filters.type]
 	);
 	const genres = useMemo(() => extractAvailableGenres(allItems), [allItems]);
+	const franchises = useMemo(
+		() => extractAvailableFranchises(allItems).filter((f) => f.count >= 2),
+		[allItems]
+	);
 	const active = hasActiveFilters(filters);
 
 	const visibleTypes = showEmptyTypes ? level1.all : level1.nonEmpty;
@@ -193,6 +198,21 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 							{genres.map((g) => (
 								<option key={g} value={g}>
 									{g}
+								</option>
+							))}
+						</select>
+					)}
+
+					{franchises.length > 0 && (
+						<select
+							className="dropdown cvh-select"
+							value={filters.franchise}
+							onChange={(e) => update("franchise", e.target.value)}
+						>
+							<option value="all">{t("filters.allFranchises")}</option>
+							{franchises.map((f) => (
+								<option key={f.name} value={f.name}>
+									{f.name} ({f.count})
 								</option>
 							))}
 						</select>

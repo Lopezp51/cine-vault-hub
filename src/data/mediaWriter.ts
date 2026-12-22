@@ -7,6 +7,11 @@ import {
 	type LetterboxdReviewItem,
 } from "./letterboxdParser";
 import {
+	buildCuratedListFileName,
+	serializeCuratedListMarkdown,
+	type CuratedListDraft,
+} from "./curatedLists";
+import {
 	applyEditableFieldsToFrontmatter,
 	buildMediaFileName,
 	resolveTargetFolder,
@@ -235,6 +240,29 @@ export function findLetterboxdFoldersInVault(app: App): string[] {
 	return matches.sort();
 }
 
+export function findLetterboxdListCsvFilesInVault(
+	app: App
+): Array<{ path: string; name: string }> {
+	const folders = findLetterboxdFoldersInVault(app);
+	const results: Array<{ path: string; name: string }> = [];
+	for (const folderPath of folders) {
+		const listsDir = app.vault.getAbstractFileByPath(normalizePath(`${folderPath}/lists`));
+		if (!(listsDir instanceof TFolder)) continue;
+		for (const child of listsDir.children) {
+			if (child instanceof TFile && child.extension.toLowerCase() === "csv") {
+				results.push({ path: child.path, name: child.basename });
+			}
+		}
+	}
+	return results.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export async function readVaultTextFile(app: App, filePath: string): Promise<string> {
+	const abstract = app.vault.getAbstractFileByPath(normalizePath(filePath));
+	if (!(abstract instanceof TFile)) return "";
+	return app.vault.cachedRead(abstract);
+}
+
 async function collectCsvFilesInFolder(
 	app: App,
 	folder: TFolder,
@@ -261,4 +289,36 @@ export async function readLetterboxdFolderFromVault(
 	const files: LetterboxdInputFile[] = [];
 	await collectCsvFilesInFolder(app, target, files);
 	return files;
+}
+
+export async function createCuratedListNote(
+	app: App,
+	draft: CuratedListDraft,
+	settings: CineVaultSettings
+): Promise<TFile> {
+	const folder = normalizePath(settings.listsFolder.trim() || "Listas");
+	await ensureFolderExists(app, folder);
+	const baseName = buildCuratedListFileName(draft.title);
+	const filePath = getUniqueMarkdownPath(app, folder, baseName);
+	const markdown = serializeCuratedListMarkdown(draft);
+	return app.vault.create(filePath, markdown);
+}
+
+export async function saveCuratedListNote(
+	app: App,
+	filePath: string,
+	draft: CuratedListDraft
+): Promise<void> {
+	const abstract = app.vault.getAbstractFileByPath(normalizePath(filePath));
+	if (!(abstract instanceof TFile)) {
+		throw new Error(`List note not found: ${filePath}`);
+	}
+	const markdown = serializeCuratedListMarkdown(draft);
+	await app.vault.modify(abstract, markdown);
+}
+
+export async function deleteCuratedListNote(app: App, filePath: string): Promise<void> {
+	const abstract = app.vault.getAbstractFileByPath(normalizePath(filePath));
+	if (!(abstract instanceof TFile)) return;
+	await app.vault.trash(abstract, true);
 }
