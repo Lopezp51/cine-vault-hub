@@ -15,6 +15,7 @@ import {
 	hasActiveFilters,
 	type MediaFilterState,
 } from "../../data/filterAndSort";
+import { formatRating } from "../../data/rating";
 import { extractAvailableFranchises } from "../../data/seriesTracker";
 import { useI18n } from "../../i18n/react";
 import {
@@ -325,6 +326,30 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 								onClick={() => update("decade", "all")}
 							>
 								{t("filters.decadeChip", { decade: filters.decade })} ×
+							</button>
+						)}
+						{filters.releaseYear !== null && (
+							<button
+								type="button"
+								className="cvh-filter-chip-dismiss"
+								onClick={() => update("releaseYear", null)}
+							>
+								{t("filters.releaseYearChip", { year: filters.releaseYear })} ×
+							</button>
+						)}
+						{filters.exactRating !== null && (
+							<button
+								type="button"
+								className="cvh-filter-chip-dismiss"
+								onClick={() => update("exactRating", null)}
+							>
+								{t("filters.exactRatingChip", {
+									rating: formatRating(
+										filters.exactRating,
+										ratingDisplayMode
+									),
+								})}{" "}
+								×
 							</button>
 						)}
 						{filters.runtimeBucket !== "all" && (

@@ -23,5 +23,12 @@
   - [x] Analytics v2 (4 abas clicáveis)
   - [x] Opção de marcar **No Cinema** (ex.: sessão vista no cinema / IMAX / sala) nas obras e no Diário, com badge dedicado e contagem de idas ao cinema
 - [ ] **Revisão Final — Polimento de Telas & Gráfico de Conexões (`v1.0.0`)**
-  - [ ] Refinar visual e UX das telas (começando por Analytics v2, depois Vitrine e demais abas)
+  - [x] **Analytics v2** (escopo Assistidos/Acervo, histograma 10 barras `½★–5★`, décadas/25 anos, Top Elenco + mini-pôsteres, Marcos e CSS blindado)
+  - [x] **Retrospectiva Anual / Wrapped v2** (média decimal + delta histórico, ingresso largo *Na Telona*, 12 meses alinhados, Abertura & Fechamento, 10 barras e Recordes 3×2)
+  - [ ] **Vitrine (Home)** — revisão visual e ressalvas guardadas
+  - [ ] **Biblioteca** — revisão visual (Dock 2 níveis, filtros, cards e grade)
+  - [ ] **Diário** — revisão visual (Bento heatmap, linha do tempo, calendário e mural)
+  - [ ] **Listas Curadas** — revisão visual (galeria, pódio, prateleira e editorial)
+  - [ ] **Triagem Rápida** — revisão visual (Flashcard `1`–`9` e tabela em lote)
+  - [ ] **Ficha Studio (`MediaDetailModal`)** — revisão final de alinhamento e UX
   - [ ] Evoluir o **Gráfico das Conexões** (substituir/aprimorar a visualização simples atual por um grafo rico de conexões entre obras, franquias, diretores e elenco)

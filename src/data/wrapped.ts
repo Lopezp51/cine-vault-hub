@@ -7,6 +7,13 @@ export interface WrappedRankedEntry {
 	name: string;
 	count: number;
 	pct: number;
+	sampleItems?: MediaItem[];
+}
+
+export interface WrappedHalfStarBucket {
+	stars: number;
+	ratingValue: number;
+	count: number;
 }
 
 export interface WrappedMonthSlice {
@@ -24,6 +31,7 @@ export interface WrappedCinemaTrip {
 	format?: string;
 	venue?: string;
 	rating?: number;
+	note?: string;
 }
 
 export interface WrappedPersona {
@@ -63,6 +71,11 @@ export interface WrappedReport {
 	cinemaUniqueCount: number;
 	cinemaTrips: WrappedCinemaTrip[];
 	avgRating: number | null;
+	avgStars: number | null;
+	vaultAvgRating: number | null;
+	vaultAvgStars: number | null;
+	ratingDeltaStars: number | null;
+	ratingDeltaTen: number | null;
 	ratedCount: number;
 	fiveStarCount: number;
 	favoritesCount: number;
@@ -76,9 +89,14 @@ export interface WrappedReport {
 	topDecades: WrappedRankedEntry[];
 	topFranchises: WrappedRankedEntry[];
 	mediaTypeMix: Array<{ type: ConcreteMediaType; count: number; pct: number }>;
+	halfStarHistogram: WrappedHalfStarBucket[];
 	ratingHistogram: Array<{ bucket: number; count: number }>;
 	records: WrappedRecords;
 	persona: WrappedPersona;
+}
+
+function round2(val: number): number {
+	return Math.round(val * 100) / 100;
 }
 
 export function extractWrappedYears(items: MediaItem[]): number[] {
@@ -113,6 +131,24 @@ function computeLongestStreakDays(datesIso: string[]): number {
 	return best;
 }
 
+function pickTopPosters(items: MediaItem[], limit = 3): MediaItem[] {
+	const seen = new Set<string>();
+	const unique: MediaItem[] = [];
+	for (const item of items) {
+		if (seen.has(item.id)) continue;
+		seen.add(item.id);
+		unique.push(item);
+	}
+	return unique
+		.sort((a, b) => {
+			const pa = a.posterUrl ? 1 : 0;
+			const pb = b.posterUrl ? 1 : 0;
+			if (pa !== pb) return pb - pa;
+			return (b.rating ?? -1) - (a.rating ?? -1);
+		})
+		.slice(0, limit);
+}
+
 function computePersona(
 	data: {
 		cinemaTripsCount: number;
@@ -129,7 +165,10 @@ function computePersona(
 	locale: ResolvedLocale
 ): WrappedPersona {
 	const pt = locale === "pt-BR";
-	if (data.cinemaTripsCount >= 6 || (data.totalSessions > 0 && data.cinemaTripsCount / data.totalSessions >= 0.25)) {
+	if (
+		data.cinemaTripsCount >= 6 ||
+		(data.totalSessions >= 4 && data.cinemaTripsCount / data.totalSessions >= 0.3)
+	) {
 		return {
 			id: "cinema-regular",
 			title: pt ? "Frequentador de Sala Escura" : "Silver Screen Regular",
@@ -210,6 +249,19 @@ export function computeWrappedReport(
 	const entries =
 		year === "all" ? allTimeline : allTimeline.filter((entry) => entry.year === year);
 
+	// All-time vault average rating for Year-vs-Vault context
+	let vaultRatingSum = 0;
+	let vaultRatingCount = 0;
+	for (const item of items) {
+		if (item.rating !== undefined && item.status === "Assistido") {
+			vaultRatingSum += item.rating;
+			vaultRatingCount += 1;
+		}
+	}
+	const vaultAvgRating =
+		vaultRatingCount > 0 ? round2(vaultRatingSum / vaultRatingCount) : null;
+	const vaultAvgStars = vaultAvgRating !== null ? round2(vaultAvgRating / 2) : null;
+
 	const shortMonths = getShortMonthLabels(locale);
 	const periodLabel =
 		year === "all"
@@ -234,12 +286,17 @@ export function computeWrappedReport(
 	}));
 
 	const dayBuckets = new Map<string, string[]>();
-	const genreCounts = new Map<string, number>();
-	const directorCounts = new Map<string, number>();
-	const castCounts = new Map<string, number>();
+	const genreCounts = new Map<string, { label: string; count: number }>();
+	const directorAcc = new Map<string, { count: number; items: MediaItem[] }>();
+	const castAcc = new Map<string, { count: number; items: MediaItem[] }>();
 	const decadeCounts = new Map<string, number>();
 	const franchiseCounts = new Map<string, number>();
 	const typeCounts = new Map<ConcreteMediaType, number>();
+
+	const halfStarBuckets = [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5];
+	const halfStarMap = new Map<number, number>();
+	for (const s of halfStarBuckets) halfStarMap.set(s, 0);
+
 	const starHistogramMap = new Map<number, number>([
 		[1, 0],
 		[2, 0],
@@ -272,6 +329,7 @@ export function computeWrappedReport(
 				format: entry.cinemaFormat,
 				venue: entry.cinemaVenue,
 				rating: entry.rating,
+				note: entry.note,
 			});
 		}
 
@@ -281,6 +339,9 @@ export function computeWrappedReport(
 			if (entry.rating >= 9.5) fiveStarCount += 1;
 			const stars = toStars(entry.rating);
 			if (stars !== undefined) {
+				const clampedHalf = Math.max(0.5, Math.min(5, Math.round(stars * 2) / 2));
+				halfStarMap.set(clampedHalf, (halfStarMap.get(clampedHalf) ?? 0) + 1);
+
 				const bucket = Math.max(1, Math.min(5, Math.ceil(stars)));
 				starHistogramMap.set(bucket, (starHistogramMap.get(bucket) ?? 0) + 1);
 			}
@@ -307,13 +368,28 @@ export function computeWrappedReport(
 
 		typeCounts.set(item.type, (typeCounts.get(item.type) ?? 0) + 1);
 		for (const g of item.genres) {
-			genreCounts.set(g, (genreCounts.get(g) ?? 0) + 1);
+			const clean = g.trim();
+			if (!clean) continue;
+			const key = clean.toLowerCase();
+			const existing = genreCounts.get(key);
+			if (existing) existing.count += 1;
+			else genreCounts.set(key, { label: clean, count: 1 });
 		}
 		for (const d of item.directors) {
-			directorCounts.set(d, (directorCounts.get(d) ?? 0) + 1);
+			const clean = d.trim();
+			if (!clean) continue;
+			const rec = directorAcc.get(clean) ?? { count: 0, items: [] };
+			rec.count += 1;
+			rec.items.push(item);
+			directorAcc.set(clean, rec);
 		}
 		for (const c of item.cast.slice(0, 6)) {
-			castCounts.set(c, (castCounts.get(c) ?? 0) + 1);
+			const clean = c.trim();
+			if (!clean) continue;
+			const rec = castAcc.get(clean) ?? { count: 0, items: [] };
+			rec.count += 1;
+			rec.items.push(item);
+			castAcc.set(clean, rec);
 		}
 		if (item.year && item.year >= 1880 && item.year <= 2200) {
 			const dec = `${Math.floor(item.year / 10) * 10}s`;
@@ -355,7 +431,6 @@ export function computeWrappedReport(
 		else otherCount += 1;
 	}
 
-	// Spending in period (by purchaseDate year, or all)
 	let totalSpent = 0;
 	let purchasesCount = 0;
 	for (const item of items) {
@@ -380,29 +455,52 @@ export function computeWrappedReport(
 		})
 		.slice(0, 5);
 
-	const toRanked = (map: Map<string, number>, limit: number): WrappedRankedEntry[] => {
-		const total = Math.max(1, entries.length);
-		return Array.from(map.entries())
-			.map(([name, count]) => ({
+	const totalDenom = Math.max(1, entries.length);
+
+	const topGenres: WrappedRankedEntry[] = Array.from(genreCounts.values())
+		.map((rec) => ({
+			name: rec.label,
+			count: rec.count,
+			pct: Math.round((rec.count / totalDenom) * 100),
+		}))
+		.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+		.slice(0, 6);
+
+	const toPeopleRanked = (
+		map: Map<string, { count: number; items: MediaItem[] }>,
+		limit: number
+	): WrappedRankedEntry[] =>
+		Array.from(map.entries())
+			.map(([name, rec]) => ({
 				name,
-				count,
-				pct: Math.round((count / total) * 100),
+				count: rec.count,
+				pct: Math.round((rec.count / totalDenom) * 100),
+				sampleItems: pickTopPosters(rec.items, 3),
 			}))
 			.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
 			.slice(0, limit);
-	};
 
-	const topGenres = toRanked(genreCounts, 6);
-	const topDirectors = toRanked(directorCounts, 5);
-	const topCast = toRanked(castCounts, 6);
-	const topDecades = toRanked(decadeCounts, 6);
-	const topFranchises = toRanked(franchiseCounts, 5);
+	const topDirectors = toPeopleRanked(directorAcc, 5);
+	const topCast = toPeopleRanked(castAcc, 5);
+
+	const toSimpleRanked = (map: Map<string, number>, limit: number): WrappedRankedEntry[] =>
+		Array.from(map.entries())
+			.map(([name, count]) => ({
+				name,
+				count,
+				pct: Math.round((count / totalDenom) * 100),
+			}))
+			.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+			.slice(0, limit);
+
+	const topDecades = toSimpleRanked(decadeCounts, 6);
+	const topFranchises = toSimpleRanked(franchiseCounts, 5);
 
 	const mediaTypeMix = Array.from(typeCounts.entries())
 		.map(([type, count]) => ({
 			type,
 			count,
-			pct: Math.round((count / Math.max(1, entries.length)) * 100),
+			pct: Math.round((count / totalDenom) * 100),
 		}))
 		.sort((a, b) => b.count - a.count);
 
@@ -461,8 +559,17 @@ export function computeWrappedReport(
 	const lastWatch = chronological[chronological.length - 1] ?? null;
 	const longestStreakDays = computeLongestStreakDays(entries.map((e) => e.date));
 
-	const avgRating =
-		ratedCount > 0 ? Math.round((ratingSum / ratedCount) * 10) / 10 : null;
+	const avgRating = ratedCount > 0 ? round2(ratingSum / ratedCount) : null;
+	const avgStars = avgRating !== null ? round2(avgRating / 2) : null;
+	const ratingDeltaStars =
+		year !== "all" && avgStars !== null && vaultAvgStars !== null
+			? round2(avgStars - vaultAvgStars)
+			: null;
+	const ratingDeltaTen =
+		year !== "all" && avgRating !== null && vaultAvgRating !== null
+			? round2(avgRating - vaultAvgRating)
+			: null;
+
 	const totalHours = Math.round((totalRuntimeMin / 60) * 10) / 10;
 	const totalDays = Math.round((totalHours / 24) * 10) / 10;
 
@@ -500,10 +607,15 @@ export function computeWrappedReport(
 		cinemaUniqueCount: cinemaItemIds.size,
 		cinemaTrips: cinemaTrips.sort((a, b) => b.date.localeCompare(a.date)),
 		avgRating,
+		avgStars,
+		vaultAvgRating,
+		vaultAvgStars,
+		ratingDeltaStars,
+		ratingDeltaTen,
 		ratedCount,
 		fiveStarCount,
 		favoritesCount,
-		totalSpent: Math.round(totalSpent * 100) / 100,
+		totalSpent: round2(totalSpent),
 		purchasesCount,
 		topRated,
 		monthlyBreakdown,
@@ -513,6 +625,11 @@ export function computeWrappedReport(
 		topDecades,
 		topFranchises,
 		mediaTypeMix,
+		halfStarHistogram: halfStarBuckets.map((stars) => ({
+			stars,
+			ratingValue: stars * 2,
+			count: halfStarMap.get(stars) ?? 0,
+		})),
 		ratingHistogram: [1, 2, 3, 4, 5].map((bucket) => ({
 			bucket,
 			count: starHistogramMap.get(bucket) ?? 0,

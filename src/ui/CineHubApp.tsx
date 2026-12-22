@@ -94,8 +94,10 @@ function areFiltersEqual(a: MediaFilterState, b: MediaFilterState): boolean {
 		a.genre === b.genre &&
 		a.franchise === b.franchise &&
 		a.decade === b.decade &&
+		a.releaseYear === b.releaseYear &&
 		a.runtimeBucket === b.runtimeBucket &&
 		a.minRating === b.minRating &&
+		a.exactRating === b.exactRating &&
 		a.onlyFavorites === b.onlyFavorites &&
 		a.onlyOwned === b.onlyOwned &&
 		a.onlyCinema === b.onlyCinema &&
