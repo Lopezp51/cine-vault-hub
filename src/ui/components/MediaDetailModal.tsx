@@ -19,7 +19,9 @@ import { computeMediaProgressPercent } from "../../data/showcase";
 import { getLocalTodayIso } from "../../data/mediaNotebook";
 import { buildEpisodeDeltaPatch } from "../../data/seriesTracker";
 import {
-	addItemToListLinks,
+	addItemToListEntries,
+	isItemInListLinks,
+	removeItemFromListEntries,
 	type CuratedList,
 } from "../../data/curatedLists";
 import {
@@ -152,6 +154,7 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 	const [tmdbError, setTmdbError] = useState<string | null>(null);
 	const [showLogSession, setShowLogSession] = useState(false);
 	const [showListPicker, setShowListPicker] = useState(false);
+	const [backdropFailed, setBackdropFailed] = useState(false);
 
 	useEffect(() => {
 		setDraft(mediaItemToEditable(item));
@@ -167,19 +170,25 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 		setShowTmdbPanel(false);
 		setShowLogSession(false);
 		setShowListPicker(false);
+		setBackdropFailed(false);
 		setTmdbCandidates([]);
 		setTmdbError(null);
 	}, [item.id]);
 
 	useEffect(() => {
+		setBackdropFailed(false);
+	}, [item.backdropUrl]);
+
+	useEffect(() => {
 		const onKey = (e: KeyboardEvent): void => {
 			if (e.key === "Escape") {
+				if (showLogSession) return;
 				onClose();
 			}
 		};
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
-	}, [onClose]);
+	}, [onClose, showLogSession]);
 
 	const activeType = isEditing ? draft.type : item.type;
 	const activeStatus = draft.status;
@@ -294,19 +303,38 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 		void quickSavePatch(patch);
 	};
 
-	const handleAddToList = async (list: CuratedList): Promise<void> => {
-		const nextLinks = addItemToListLinks(list.itemLinks, item);
-		if (nextLinks.length !== list.itemLinks.length) {
-			await saveCuratedListNote(app, list.filePath, {
-				title: list.title,
-				description: list.description,
-				mode: list.mode,
-				itemLinks: nextLinks,
+	const itemLists = useMemo(
+		() => curatedLists.filter((list) => isItemInListLinks(list.itemLinks, item)),
+		[curatedLists, item]
+	);
+
+	const handleToggleListMembership = async (list: CuratedList): Promise<void> => {
+		const alreadyIn = isItemInListLinks(list.itemLinks, item);
+		const nextEntries = alreadyIn
+			? removeItemFromListEntries(list.entries, item)
+			: addItemToListEntries(list.entries, item);
+
+		await saveCuratedListNote(app, list.filePath, {
+			title: list.title,
+			description: list.description,
+			mode: list.mode,
+			itemLinks: nextEntries.map((e) => e.link),
+			entries: nextEntries,
+		});
+		await onListsChanged?.();
+		new Notice(
+			alreadyIn
+				? t("lists.removedFromListNotice", { title: item.title, list: list.title })
+				: t("lists.addedToListNotice", { title: item.title, list: list.title })
+		);
+	};
+
+	const handleCopyFilePath = (): void => {
+		if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+			void navigator.clipboard.writeText(item.filePath).then(() => {
+				new Notice(t("detail.pathCopied"));
 			});
-			await onListsChanged?.();
 		}
-		setShowListPicker(false);
-		new Notice(t("lists.addedToListNotice", { title: item.title, list: list.title }));
 	};
 
 	const handleSave = async (): Promise<void> => {
@@ -411,7 +439,7 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 		}
 	};
 
-	const hasBackdrop = Boolean(item.backdropUrl);
+	const hasBackdrop = Boolean(item.backdropUrl) && !backdropFailed;
 
 	return (
 		<div
@@ -430,15 +458,24 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 				<header
 					className={`cvh-studio-hero ${hasBackdrop ? "has-backdrop" : ""}`}
 					style={
-						hasBackdrop && item.backdropUrl
+						!hasBackdrop
 							? {
-									backgroundImage: `linear-gradient(180deg, rgba(12,14,19,0.44) 0%, rgba(12,14,19,0.16) 55%, var(--background-primary) 100%), url("${item.backdropUrl}")`,
-								}
-							: {
 									backgroundImage: `radial-gradient(ellipse 70% 120% at 15% 0%, ${palette.accent}1f, transparent 68%)`,
 								}
+							: undefined
 					}
 				>
+					{hasBackdrop && item.backdropUrl && (
+						<>
+							<img
+								src={item.backdropUrl}
+								alt=""
+								className="cvh-studio-backdrop-img"
+								onError={() => setBackdropFailed(true)}
+							/>
+							<div className="cvh-studio-backdrop-scrim" />
+						</>
+					)}
 					<div className="cvh-studio-hero-top">
 						<div className="cvh-studio-breadcrumb">
 							<MediaTypeIcon type={activeType} size={13} />
@@ -726,19 +763,34 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 												{t("lists.noListsYet")}
 											</span>
 										) : (
-											curatedLists.map((list) => (
-												<button
-													key={list.id}
-													type="button"
-													className="cvh-inline-list-opt"
-													onClick={() => void handleAddToList(list)}
-												>
-													<span>{list.title}</span>
-													<span className="cvh-muted">
-														{list.itemLinks.length}
-													</span>
-												</button>
-											))
+											curatedLists.map((list) => {
+												const inList = isItemInListLinks(
+													list.itemLinks,
+													item
+												);
+												return (
+													<button
+														key={list.id}
+														type="button"
+														className={`cvh-inline-list-opt ${inList ? "is-member" : ""}`}
+														onClick={() =>
+															void handleToggleListMembership(list)
+														}
+													>
+														<span className="cvh-inline-list-name">
+															{inList && (
+																<span className="cvh-inline-list-check">
+																	✓
+																</span>
+															)}
+															<span>{list.title}</span>
+														</span>
+														<span className="cvh-muted">
+															{list.itemLinks.length}
+														</span>
+													</button>
+												);
+											})
 										)}
 									</div>
 								)}
@@ -1082,112 +1134,123 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 										</div>
 									)
 								) : (
-									<div className="cvh-dates-edit-grid">
-										<label className="cvh-field">
-											<span>{t("detail.field.firstWatched")}</span>
-											<div className="cvh-input-with-btn">
+									<div className="cvh-dates-edit-stack">
+										<div className="cvh-dates-edit-grid">
+											<label className="cvh-field">
+												<span>{t("detail.field.firstWatched")}</span>
+												<div className="cvh-input-with-btn">
+													<input
+														type="date"
+														value={draft.firstWatched ?? ""}
+														onChange={(e) =>
+															updateField(
+																"firstWatched",
+																e.target.value
+															)
+														}
+														className="cvh-input"
+													/>
+													<button
+														type="button"
+														className="cvh-btn-secondary cvh-btn-xs"
+														onClick={() =>
+															updateField("firstWatched", todayIso)
+														}
+													>
+														{t("detail.today")}
+													</button>
+												</div>
+											</label>
+											<label className="cvh-field">
+												<span>{t("detail.field.lastWatched")}</span>
+												<div className="cvh-input-with-btn">
+													<input
+														type="date"
+														value={draft.lastWatched ?? ""}
+														onChange={(e) =>
+															updateField(
+																"lastWatched",
+																e.target.value
+															)
+														}
+														className="cvh-input"
+													/>
+													<button
+														type="button"
+														className="cvh-btn-secondary cvh-btn-xs"
+														onClick={() =>
+															updateField("lastWatched", todayIso)
+														}
+													>
+														{t("detail.today")}
+													</button>
+												</div>
+											</label>
+											<label className="cvh-field">
+												<span>{t("detail.field.watchCount")}</span>
 												<input
-													type="date"
-													value={draft.firstWatched ?? ""}
+													type="number"
+													min={0}
+													value={draft.watchCount}
 													onChange={(e) =>
-														updateField("firstWatched", e.target.value)
+														updateField(
+															"watchCount",
+															Math.max(0, Number(e.target.value) || 0)
+														)
 													}
 													className="cvh-input"
 												/>
-												<button
-													type="button"
-													className="cvh-btn-secondary cvh-btn-xs"
-													onClick={() =>
-														updateField("firstWatched", todayIso)
-													}
-												>
-													{t("detail.today")}
-												</button>
-											</div>
-										</label>
-										<label className="cvh-field">
-											<span>{t("detail.field.lastWatched")}</span>
-											<div className="cvh-input-with-btn">
+											</label>
+										</div>
+
+										<div className="cvh-cinema-edit-grid">
+											<label className="cvh-field">
+												<span>{t("cinema.formatLabel")}</span>
 												<input
-													type="date"
-													value={draft.lastWatched ?? ""}
-													onChange={(e) =>
-														updateField("lastWatched", e.target.value)
-													}
+													type="text"
+													list="cvh-cinema-formats-list"
+													placeholder={t("cinema.formatPlaceholder")}
+													value={draft.cinemaFormat ?? ""}
+													onChange={(e) => {
+														const val = e.target.value;
+														setDraft((prev) => ({
+															...prev,
+															cinemaFormat: val,
+															seenInCinema:
+																val.trim().length > 0
+																	? true
+																	: prev.seenInCinema,
+														}));
+													}}
 													className="cvh-input"
 												/>
-												<button
-													type="button"
-													className="cvh-btn-secondary cvh-btn-xs"
-													onClick={() =>
-														updateField("lastWatched", todayIso)
-													}
-												>
-													{t("detail.today")}
-												</button>
-											</div>
-										</label>
-										<label className="cvh-field">
-											<span>{t("detail.field.watchCount")}</span>
-											<input
-												type="number"
-												min={0}
-												value={draft.watchCount}
-												onChange={(e) =>
-													updateField(
-														"watchCount",
-														Math.max(0, Number(e.target.value) || 0)
-													)
-												}
-												className="cvh-input"
-											/>
-										</label>
-										<label className="cvh-field">
-											<span>{t("cinema.formatLabel")}</span>
-											<input
-												type="text"
-												list="cvh-cinema-formats-list"
-												placeholder={t("cinema.formatPlaceholder")}
-												value={draft.cinemaFormat ?? ""}
-												onChange={(e) => {
-													const val = e.target.value;
-													setDraft((prev) => ({
-														...prev,
-														cinemaFormat: val,
-														seenInCinema:
-															val.trim().length > 0
-																? true
-																: prev.seenInCinema,
-													}));
-												}}
-												className="cvh-input"
-											/>
-											<datalist id="cvh-cinema-formats-list">
-												{CINEMA_FORMATS.map((fmt) => (
-													<option key={fmt} value={fmt} />
-												))}
-											</datalist>
-										</label>
-										<label className="cvh-field">
-											<span>{t("cinema.venueLabel")}</span>
-											<input
-												type="text"
-												placeholder={t("cinema.venuePlaceholder")}
-												value={draft.cinemaVenue ?? ""}
-												onChange={(e) => {
-													const val = e.target.value;
-													setDraft((prev) => ({
-														...prev,
-														cinemaVenue: val,
-														seenInCinema:
-															val.trim().length > 0
-																? true
-																: prev.seenInCinema,
-													}));
-												}}
-												className="cvh-input"
-											/>
-										</label>
+												<datalist id="cvh-cinema-formats-list">
+													{CINEMA_FORMATS.map((fmt) => (
+														<option key={fmt} value={fmt} />
+													))}
+												</datalist>
+											</label>
+											<label className="cvh-field">
+												<span>{t("cinema.venueLabel")}</span>
+												<input
+													type="text"
+													placeholder={t("cinema.venuePlaceholder")}
+													value={draft.cinemaVenue ?? ""}
+													onChange={(e) => {
+														const val = e.target.value;
+														setDraft((prev) => ({
+															...prev,
+															cinemaVenue: val,
+															seenInCinema:
+																val.trim().length > 0
+																	? true
+																	: prev.seenInCinema,
+														}));
+													}}
+													className="cvh-input"
+												/>
+											</label>
+										</div>
 									</div>
 								)}
 
@@ -1795,6 +1858,25 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 									)}
 								</div>
 
+								{!isEditing && itemLists.length > 0 && (
+									<div className="cvh-inspector-section">
+										<span className="cvh-panel-kicker">
+											{t("lists.inLists")} ({itemLists.length})
+										</span>
+										<div className="cvh-chip-list">
+											{itemLists.map((list) => (
+												<span
+													key={list.id}
+													className="cvh-pill cvh-pill-list-badge"
+												>
+													<ListIcon size={10} />
+													<span>{list.title}</span>
+												</span>
+											))}
+										</div>
+									</div>
+								)}
+
 								<div className="cvh-inspector-section">
 									<span className="cvh-panel-kicker">
 										{t("detail.datesAndFile")}
@@ -1813,9 +1895,14 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 											<span>{formatShortDate(item.mtime, locale)}</span>
 										</div>
 									</div>
-									<code className="cvh-file-path-code" title={item.filePath}>
-										{item.filePath}
-									</code>
+									<button
+										type="button"
+										className="cvh-file-path-btn"
+										title={t("detail.copyPathTitle")}
+										onClick={handleCopyFilePath}
+									>
+										<code>{item.filePath}</code>
+									</button>
 								</div>
 							</div>
 						</aside>

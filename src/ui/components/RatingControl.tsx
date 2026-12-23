@@ -59,6 +59,7 @@ export interface RatingEditorProps {
 	onChange?: (next: number | undefined) => void;
 	readOnly?: boolean;
 	showShortcuts?: boolean;
+	compact?: boolean;
 }
 
 export const RatingEditor: React.FC<RatingEditorProps> = ({
@@ -67,6 +68,7 @@ export const RatingEditor: React.FC<RatingEditorProps> = ({
 	onChange,
 	readOnly = false,
 	showShortcuts = true,
+	compact = false,
 }) => {
 	const { t } = useI18n();
 	const [hoverStars, setHoverStars] = useState<number | null>(null);
@@ -95,73 +97,84 @@ export const RatingEditor: React.FC<RatingEditorProps> = ({
 				: "—";
 
 	return (
-		<div className={`cvh-rating-studio ${readOnly ? "is-readonly" : ""}`}>
-			<div className="cvh-rating-studio-head">
-				<span className="cvh-panel-kicker">{t("detail.field.rating")}</span>
-				{!readOnly && safe !== undefined && onChange && (
-					<button
-						type="button"
-						className="cvh-btn-secondary cvh-btn-xs"
-						onClick={() => onChange(undefined)}
-					>
-						{t("detail.clearRating")}
-					</button>
-				)}
-			</div>
-
-			<div
-				className="cvh-star-boxes"
-				role="group"
-				onMouseLeave={() => setHoverStars(null)}
-			>
-				{[1, 2, 3, 4, 5].map((idx) => {
-					const state =
-						displayStars >= idx
-							? "full"
-							: displayStars >= idx - 0.5
-								? "half"
-								: "empty";
-					return (
-						<span
-							key={idx}
-							className={`cvh-star-box is-${state}`}
-						>
-							{!readOnly && (
-								<>
-									<button
-										type="button"
-										className="cvh-star-hit cvh-star-hit-left"
-										title={`${idx - 0.5}★`}
-										onMouseEnter={() => setHoverStars(idx - 0.5)}
-										onClick={() => handleStarClick(idx, true)}
-									/>
-									<button
-										type="button"
-										className="cvh-star-hit cvh-star-hit-right"
-										title={`${idx}★`}
-										onMouseEnter={() => setHoverStars(idx)}
-										onClick={() => handleStarClick(idx, false)}
-									/>
-								</>
-							)}
-							<span className="cvh-star-visual">
-								<StarGlyphIcon fillState={state} size={20} />
-							</span>
+		<div
+			className={`cvh-rating-studio ${readOnly ? "is-readonly" : ""} ${compact ? "is-compact" : ""}`}
+		>
+			{!compact && (
+				<div className="cvh-rating-studio-head">
+					<span className="cvh-panel-kicker">{t("detail.field.rating")}</span>
+					{!readOnly && (
+						<span className="cvh-muted cvh-rating-hint">
+							{t("detail.clickStarsHint")}
 						</span>
-					);
-				})}
+					)}
+				</div>
+			)}
+
+			<div className="cvh-rating-main-row">
+				<div
+					className="cvh-star-boxes"
+					role="group"
+					onMouseLeave={() => setHoverStars(null)}
+				>
+					{[1, 2, 3, 4, 5].map((idx) => {
+						const state =
+							displayStars >= idx
+								? "full"
+								: displayStars >= idx - 0.5
+									? "half"
+									: "empty";
+						return (
+							<span key={idx} className={`cvh-star-box is-${state}`}>
+								{!readOnly && (
+									<>
+										<button
+											type="button"
+											className="cvh-star-hit cvh-star-hit-left"
+											title={`${idx - 0.5}★`}
+											onMouseEnter={() => setHoverStars(idx - 0.5)}
+											onClick={() => handleStarClick(idx, true)}
+										/>
+										<button
+											type="button"
+											className="cvh-star-hit cvh-star-hit-right"
+											title={`${idx}★`}
+											onMouseEnter={() => setHoverStars(idx)}
+											onClick={() => handleStarClick(idx, false)}
+										/>
+									</>
+								)}
+								<span className="cvh-star-visual">
+									<StarGlyphIcon fillState={state} size={compact ? 18 : 20} />
+								</span>
+							</span>
+						);
+					})}
+				</div>
+
+				<div className="cvh-rating-readout-group">
+					<strong
+						className={`cvh-rating-score-readout ${displayStars > 0 ? "has-score" : ""}`}
+					>
+						{readoutText}
+					</strong>
+					{!readOnly && safe !== undefined && onChange && (
+						<button
+							type="button"
+							className="cvh-btn-ghost cvh-btn-xs"
+							onClick={() => onChange(undefined)}
+						>
+							{t("detail.clearRating")}
+						</button>
+					)}
+				</div>
 			</div>
 
-			<div className="cvh-rating-meter-row">
-				<strong className="cvh-rating-score-readout">{readoutText}</strong>
-				{!readOnly && (
-					<span className="cvh-muted">{t("detail.clickStarsHint")}</span>
-				)}
-			</div>
-
-			<div className="cvh-rating-bar-track">
-				<div className="cvh-rating-bar-fill" style={{ width: `${fillPct}%` }} />
-			</div>
+			{!compact && (
+				<div className="cvh-rating-bar-track">
+					<div className="cvh-rating-bar-fill" style={{ width: `${fillPct}%` }} />
+				</div>
+			)}
 
 			{!readOnly && showShortcuts && onChange && (
 				<div className="cvh-rating-shortcuts">
