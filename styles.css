@@ -9823,3 +9823,571 @@
 		grid-template-columns: 1fr;
 	}
 }
+
+/* ============================================================================
+   Screen Polish v0.4.5 — AddMediaModal, LetterboxdImport, TmdbSyncPopover & Settings
+   ============================================================================ */
+
+/* 1. AddMediaModal */
+.cvh-add-modal {
+	width: min(820px, 94vw);
+	max-width: 820px;
+	max-height: min(92vh, 900px);
+	padding: 0;
+	gap: 0;
+	overflow: hidden;
+	display: flex;
+	flex-direction: column;
+}
+
+.cvh-add-modal > .cvh-modal-header {
+	padding: 16px 24px 12px;
+	border-bottom: 1px solid color-mix(in srgb, var(--background-modifier-border) 78%, transparent);
+	flex-shrink: 0;
+}
+
+.cvh-add-modal-scroll {
+	flex: 1 1 auto;
+	min-height: 0;
+	overflow-y: auto;
+	padding: 14px 24px 14px;
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+}
+
+.cvh-add-modal .cvh-add-form {
+	gap: 11px;
+}
+
+.cvh-add-modal .cvh-form-grid {
+	gap: 10px 12px;
+}
+
+.cvh-add-modal-footer {
+	padding: 12px 24px 16px;
+	border-top: 1px solid color-mix(in srgb, var(--background-modifier-border) 78%, transparent);
+	background: color-mix(in srgb, var(--background-secondary) 72%, var(--background-primary));
+	flex-shrink: 0;
+}
+
+.cvh-tmdb-search-box {
+	background: color-mix(in srgb, var(--background-secondary) 82%, var(--background-primary));
+	border: 1px solid color-mix(in srgb, var(--cvh-accent) 34%, var(--background-modifier-border));
+}
+
+.cvh-tmdb-search-row .cvh-tmdb-search-input-wrap {
+	flex: 1 1 auto;
+	min-width: 0;
+	max-width: none;
+	width: auto;
+}
+
+.cvh-tmdb-search-row .cvh-search-input {
+	height: 34px;
+}
+
+.cvh-tmdb-search-row button.cvh-btn-secondary {
+	height: 34px;
+	padding: 0 14px;
+	flex-shrink: 0;
+}
+
+.cvh-modal button.cvh-tmdb-result-card {
+	width: 100%;
+	height: auto;
+	display: flex;
+	align-items: center;
+	justify-content: flex-start;
+	gap: 10px;
+	padding: 7px 9px;
+	border-radius: 9px;
+	border: 1px solid color-mix(in srgb, var(--background-modifier-border) 82%, transparent);
+	background: color-mix(in srgb, var(--background-primary) 88%, transparent);
+	color: var(--text-normal);
+	text-align: left;
+	cursor: pointer;
+	box-shadow: none;
+}
+
+.cvh-modal button.cvh-tmdb-result-card:hover:not(:disabled) {
+	border-color: var(--cvh-accent);
+	background: var(--background-modifier-hover);
+}
+
+.cvh-tmdb-filled-banner {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	padding: 7px 10px;
+	border-radius: 8px;
+	background: color-mix(in srgb, var(--cvh-accent) 10%, var(--background-primary));
+	border: 1px solid color-mix(in srgb, var(--cvh-accent) 30%, transparent);
+}
+
+.cvh-tmdb-filled-left {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.cvh-tmdb-filled-thumb {
+	width: 24px;
+	height: 36px;
+	border-radius: 4px;
+	object-fit: cover;
+}
+
+.cvh-add-modal .cvh-field select.dropdown,
+.cvh-add-modal .cvh-field .cvh-input {
+	height: 34px;
+	box-sizing: border-box;
+}
+
+.cvh-add-modal .cvh-field select.dropdown {
+	width: 100%;
+	padding: 0 10px;
+	border-radius: 7px;
+	border: 1px solid var(--background-modifier-border);
+	background-color: var(--background-primary);
+	color: var(--text-normal);
+	font-size: 13px;
+}
+
+.cvh-add-toggles-row {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 18px;
+	padding-top: 2px;
+}
+
+.cvh-add-rating-box {
+	padding: 10px 14px 12px;
+	border-radius: 10px;
+	background: color-mix(in srgb, var(--background-secondary) 76%, var(--background-primary));
+	border: 1px solid color-mix(in srgb, var(--background-modifier-border) 78%, transparent);
+}
+
+.cvh-add-rating-box .cvh-rating-studio {
+	padding: 0;
+	border-top: none;
+}
+
+/* 2. LetterboxdImportModal */
+.cvh-import-modal {
+	width: min(960px, 94vw);
+	max-height: min(90vh, 820px);
+	padding: 20px 24px;
+}
+
+.cvh-import-header {
+	align-items: center;
+	flex-wrap: wrap;
+}
+
+.cvh-import-header-right {
+	display: inline-flex;
+	align-items: center;
+	gap: 10px;
+}
+
+.cvh-import-stepper {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 3px;
+	border-radius: 999px;
+	background: var(--background-secondary);
+	border: 1px solid color-mix(in srgb, var(--background-modifier-border) 82%, transparent);
+}
+
+.cvh-step-pill {
+	font-size: 11px;
+	font-weight: 600;
+	padding: 3px 9px;
+	border-radius: 999px;
+	color: var(--text-muted);
+}
+
+.cvh-step-pill.is-active {
+	background: var(--cvh-accent);
+	color: var(--cvh-accent-fg);
+}
+
+.cvh-step-pill.is-done {
+	color: #4ade80;
+}
+
+.cvh-modal button.cvh-filter-pill {
+	height: auto;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 4px 10px;
+	border-radius: 999px;
+	border: 1px solid color-mix(in srgb, var(--background-modifier-border) 85%, transparent);
+	background: color-mix(in srgb, var(--background-primary) 78%, transparent);
+	color: var(--text-muted);
+	font-size: 12px;
+	font-weight: 500;
+	cursor: pointer;
+	box-shadow: none;
+}
+
+.cvh-modal button.cvh-filter-pill:hover {
+	border-color: color-mix(in srgb, var(--cvh-favorite) 48%, transparent);
+	color: var(--text-normal);
+}
+
+.cvh-modal button.cvh-filter-pill.is-active {
+	background: color-mix(in srgb, var(--cvh-favorite) 16%, transparent);
+	border-color: color-mix(in srgb, var(--cvh-favorite) 48%, transparent);
+	color: color-mix(in srgb, var(--cvh-favorite) 88%, var(--text-normal));
+	font-weight: 650;
+}
+
+.cvh-import-table-wrap {
+	min-height: 220px;
+	max-height: min(46vh, 420px);
+}
+
+.cvh-import-table tbody tr.is-clickable {
+	cursor: pointer;
+}
+
+.cvh-import-table tbody tr.is-clickable:hover {
+	background: var(--background-modifier-hover);
+}
+
+.cvh-import-table tbody tr.is-selected {
+	background: color-mix(in srgb, var(--cvh-accent) 9%, transparent);
+}
+
+.cvh-import-footer {
+	justify-content: space-between;
+	align-items: center;
+	padding-top: 10px;
+	border-top: 1px solid color-mix(in srgb, var(--background-modifier-border) 72%, transparent);
+}
+
+/* 3. TmdbSyncPopover */
+.cvh-popover {
+	width: 368px;
+	max-width: min(380px, 92vw);
+	padding: 16px 18px;
+	border-radius: 14px;
+	background: color-mix(in srgb, var(--background-primary) 96%, var(--background-secondary));
+	border: 1px solid color-mix(in srgb, var(--cvh-accent) 32%, var(--background-modifier-border));
+	box-shadow: 0 24px 56px rgba(0, 0, 0, 0.68);
+}
+
+.cvh-popover-scopes {
+	padding: 0;
+	background: transparent;
+	border: none;
+	gap: 7px;
+}
+
+.cvh-root button.cvh-popover-scope-card {
+	width: 100%;
+	height: auto;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	padding: 9px 11px;
+	border-radius: 9px;
+	border: 1px solid color-mix(in srgb, var(--background-modifier-border) 82%, transparent);
+	background: color-mix(in srgb, var(--background-secondary) 80%, transparent);
+	color: var(--text-normal);
+	font-size: 12.5px;
+	font-weight: 500;
+	text-align: left;
+	cursor: pointer;
+	box-shadow: none;
+	transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.cvh-root button.cvh-popover-scope-card:hover {
+	border-color: var(--cvh-accent-border);
+	background: var(--background-modifier-hover);
+}
+
+.cvh-root button.cvh-popover-scope-card.is-selected {
+	border-color: var(--cvh-accent-border);
+	background: color-mix(in srgb, var(--cvh-accent) 13%, var(--background-secondary));
+	color: var(--text-normal);
+	font-weight: 600;
+}
+
+.cvh-popover-scope-left {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+}
+
+.cvh-popover-radio-dot {
+	width: 14px;
+	height: 14px;
+	border-radius: 999px;
+	border: 1.5px solid var(--text-muted);
+	flex-shrink: 0;
+	position: relative;
+}
+
+.cvh-popover-scope-card.is-selected .cvh-popover-radio-dot {
+	border-color: var(--cvh-accent);
+}
+
+.cvh-popover-scope-card.is-selected .cvh-popover-radio-dot::after {
+	content: "";
+	position: absolute;
+	inset: 2.5px;
+	border-radius: 999px;
+	background: var(--cvh-accent);
+}
+
+.cvh-popover-scope-count {
+	font-size: 11.5px;
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+	padding: 2px 8px;
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--background-primary) 75%, transparent);
+	border: 1px solid color-mix(in srgb, var(--background-modifier-border) 75%, transparent);
+	color: var(--text-muted);
+}
+
+.cvh-popover-scope-card.is-selected .cvh-popover-scope-count {
+	background: color-mix(in srgb, var(--cvh-accent) 22%, transparent);
+	border-color: var(--cvh-accent-border);
+	color: var(--cvh-accent);
+}
+
+.cvh-popover-check {
+	font-size: 12.5px;
+	padding: 2px 0;
+}
+
+.cvh-popover-confirm-hint {
+	margin: 0;
+	font-size: 11.5px;
+	color: var(--cvh-accent);
+	font-weight: 500;
+}
+
+.cvh-popover-cta {
+	width: 100%;
+}
+
+/* 4. Settings Tab — Full Cine Vault Design Tokens & Obsidian-Safe Controls */
+.cvh-settings {
+	--cvh-accent: #e5a94c;
+	--cvh-accent-fg: #161412;
+	--cvh-accent-secondary: #f59e0b;
+	--cvh-accent-soft: color-mix(in srgb, var(--cvh-accent) 14%, transparent);
+	--cvh-accent-border: color-mix(in srgb, var(--cvh-accent) 36%, transparent);
+	--cvh-accent-glow: color-mix(in srgb, var(--cvh-accent) 18%, transparent);
+	--cvh-favorite: #f43f5e;
+	--cvh-star: #f5b942;
+	--cvh-cinema: #a855f7;
+	--cvh-cinema-soft: color-mix(in srgb, #a855f7 16%, transparent);
+	--cvh-cinema-border: color-mix(in srgb, #a855f7 42%, transparent);
+}
+
+.cvh-settings button {
+	height: auto;
+	box-shadow: none;
+	margin: 0;
+}
+
+.cvh-settings button.cvh-btn-primary {
+	background: var(--cvh-accent);
+	border: 1px solid color-mix(in srgb, var(--cvh-accent) 85%, #ffffff);
+	color: var(--cvh-accent-fg);
+	font-weight: 650;
+}
+
+.cvh-settings button.cvh-btn-secondary {
+	background: color-mix(in srgb, var(--background-primary) 82%, var(--background-secondary));
+	border: 1px solid color-mix(in srgb, var(--background-modifier-border) 90%, transparent);
+	color: var(--text-normal);
+}
+
+.cvh-settings button.cvh-btn-secondary:hover:not(:disabled) {
+	background: var(--background-modifier-hover);
+	border-color: var(--cvh-accent-border);
+}
+
+.cvh-settings button.cvh-btn-secondary.is-danger-confirm {
+	background: rgba(239, 68, 68, 0.16);
+	border-color: rgba(239, 68, 68, 0.55);
+	color: #f87171;
+	font-weight: 600;
+}
+
+.cvh-settings button.cvh-btn-ghost {
+	background: transparent;
+	border: 1px solid transparent;
+	color: var(--text-muted);
+}
+
+.cvh-settings button.cvh-btn-ghost:hover:not(:disabled) {
+	background: var(--background-modifier-hover);
+	color: var(--text-normal);
+}
+
+.cvh-settings .cvh-segmented-sm {
+	display: inline-flex;
+	align-items: center;
+	gap: 2px;
+	padding: 3px;
+	border-radius: 9px;
+	background: var(--background-secondary);
+	border: 1px solid var(--background-modifier-border);
+}
+
+.cvh-settings button.cvh-seg-btn {
+	padding: 5px 11px;
+	border-radius: 6px;
+	border: 1px solid transparent;
+	background: transparent;
+	color: var(--text-muted);
+	font-size: 12px;
+	font-weight: 500;
+	cursor: pointer;
+}
+
+.cvh-settings button.cvh-seg-btn:hover {
+	color: var(--text-normal);
+}
+
+.cvh-settings button.cvh-seg-btn.is-active {
+	background: var(--cvh-accent);
+	color: var(--cvh-accent-fg);
+	font-weight: 650;
+}
+
+.cvh-settings-tabs {
+	gap: 6px;
+	padding: 5px;
+	border-radius: 11px;
+	background: var(--background-secondary);
+	border: 1px solid var(--background-modifier-border);
+}
+
+.cvh-settings button.cvh-settings-tab-btn {
+	border: 1px solid transparent;
+	background: transparent;
+	color: var(--text-muted);
+	padding: 6px 13px;
+	border-radius: 8px;
+	font-size: 12.5px;
+	font-weight: 500;
+	cursor: pointer;
+	transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.cvh-settings button.cvh-settings-tab-btn:hover {
+	color: var(--text-normal);
+	background: color-mix(in srgb, var(--background-modifier-hover) 80%, transparent);
+}
+
+.cvh-settings button.cvh-settings-tab-btn.is-active {
+	background: var(--cvh-accent);
+	border-color: var(--cvh-accent);
+	color: var(--cvh-accent-fg);
+	font-weight: 650;
+}
+
+.cvh-settings .cvh-setting-control select.dropdown,
+.cvh-settings .cvh-setting-control input[type="text"].cvh-input {
+	min-width: 196px;
+	height: 32px;
+	box-sizing: border-box;
+}
+
+.cvh-settings .cvh-tmdb-key-control {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-width: min(360px, 52vw);
+}
+
+.cvh-settings .cvh-tmdb-key-control .cvh-input {
+	flex: 1;
+	min-width: 140px;
+	height: 32px;
+}
+
+.cvh-settings .cvh-test-status {
+	margin: 0;
+	padding: 8px 11px;
+	border-radius: 8px;
+	font-size: 12.5px;
+	font-weight: 500;
+}
+
+.cvh-settings .cvh-test-status.is-ok {
+	background: rgba(34, 197, 94, 0.14);
+	border: 1px solid rgba(34, 197, 94, 0.38);
+	color: #4ade80;
+}
+
+.cvh-settings .cvh-test-status.is-error {
+	background: rgba(239, 68, 68, 0.14);
+	border: 1px solid rgba(239, 68, 68, 0.38);
+	color: #f87171;
+}
+
+.cvh-settings .cvh-range-control {
+	display: inline-flex;
+	align-items: center;
+	gap: 10px;
+}
+
+.cvh-settings .cvh-range-val {
+	min-width: 44px;
+	text-align: right;
+	font-size: 12px;
+	font-weight: 650;
+	font-variant-numeric: tabular-nums;
+	color: var(--cvh-accent);
+}
+
+.cvh-settings .cvh-settings-preview-stage {
+	padding: 16px;
+	border-radius: 10px;
+	background: color-mix(in srgb, var(--background-primary) 92%, transparent);
+	border: 1px solid color-mix(in srgb, var(--background-modifier-border) 78%, transparent);
+}
+
+/* Studio Edit Mode — Safe 2-Click Delete Note Button (beats .has-backdrop secondary glass rule) */
+.cvh-modal .cvh-studio-hero .cvh-studio-actions button.cvh-btn-danger-soft {
+	background: rgba(127, 29, 29, 0.52);
+	border: 1px solid rgba(248, 113, 113, 0.45);
+	color: #fecaca;
+	backdrop-filter: blur(10px);
+}
+
+.cvh-modal .cvh-studio-hero .cvh-studio-actions button.cvh-btn-danger-soft:hover:not(:disabled) {
+	background: rgba(153, 27, 27, 0.72);
+	border-color: rgba(248, 113, 113, 0.72);
+	color: #ffffff;
+}
+
+.cvh-modal .cvh-studio-hero .cvh-studio-actions button.cvh-btn-danger-confirm {
+	background: #dc2626;
+	border: 1px solid #f87171;
+	color: #ffffff;
+	font-weight: 650;
+	box-shadow: 0 2px 12px rgba(220, 38, 38, 0.45);
+}
+
+.cvh-modal .cvh-studio-hero .cvh-studio-actions button.cvh-btn-danger-confirm:hover:not(:disabled) {
+	background: #b91c1c;
+	color: #ffffff;
+}

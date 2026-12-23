@@ -1,4 +1,4 @@
-import React, { useRef } from "react";
+import React, { useRef, useState } from "react";
 import { Notice } from "obsidian";
 import { DEFAULT_SETTINGS, type CineVaultSettings, type MediaItem } from "../../types/media";
 import {
@@ -31,6 +31,7 @@ function triggerDownload(filename: string, content: string, mimeType: string): v
 export const DataTab: React.FC<DataTabProps> = ({ settings, items, onReplaceSettings }) => {
 	const { t } = useI18n();
 	const fileInputRef = useRef<HTMLInputElement | null>(null);
+	const [confirmingReset, setConfirmingReset] = useState(false);
 
 	const handleExportJson = (): void => {
 		const date = new Date().toISOString().slice(0, 10);
@@ -75,6 +76,11 @@ export const DataTab: React.FC<DataTabProps> = ({ settings, items, onReplaceSett
 	};
 
 	const handleReset = (): void => {
+		if (!confirmingReset) {
+			setConfirmingReset(true);
+			return;
+		}
+		setConfirmingReset(false);
 		onReplaceSettings({
 			...DEFAULT_SETTINGS,
 			cardBadges: { ...DEFAULT_SETTINGS.cardBadges },
@@ -122,8 +128,17 @@ export const DataTab: React.FC<DataTabProps> = ({ settings, items, onReplaceSett
 					>
 						{t("settings.backupRestore")}
 					</button>
-					<button type="button" className="cvh-btn-ghost" onClick={handleReset}>
-						{t("settings.resetDefaults")}
+					<button
+						type="button"
+						className={
+							confirmingReset
+								? "cvh-btn-secondary is-danger-confirm"
+								: "cvh-btn-ghost"
+						}
+						onClick={handleReset}
+						onBlur={() => setConfirmingReset(false)}
+					>
+						{confirmingReset ? t("settings.resetConfirm") : t("settings.resetDefaults")}
 					</button>
 					<input
 						ref={fileInputRef}

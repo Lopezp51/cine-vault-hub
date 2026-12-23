@@ -42,6 +42,25 @@ type PreviewFilter = "all" | LetterboxdPlanAction;
 
 const INITIAL_VISIBLE_ROWS = 150;
 
+function getImportStatusSlug(status: string): string {
+	switch (status) {
+		case "Assistindo":
+			return "watching";
+		case "Assistido":
+			return "watched";
+		case "Watchlist":
+			return "watchlist";
+		case "Em Dia":
+			return "caughtup";
+		case "Pausado":
+			return "paused";
+		case "Abandonado":
+			return "dropped";
+		default:
+			return "library";
+	}
+}
+
 export const LetterboxdImportModal: React.FC<LetterboxdImportModalProps> = ({
 	app,
 	settings,
@@ -282,6 +301,7 @@ export const LetterboxdImportModal: React.FC<LetterboxdImportModalProps> = ({
 
 	const hasTmdbKey = settings.tmdbApiKey.trim().length > 0;
 	const visibleRows = filteredPlanItems.slice(0, visibleLimit);
+	const currentStep = summary ? 3 : parsed ? 2 : 1;
 
 	return (
 		<div
@@ -296,19 +316,32 @@ export const LetterboxdImportModal: React.FC<LetterboxdImportModalProps> = ({
 				className="cvh-modal cvh-import-modal"
 				onClick={(e) => e.stopPropagation()}
 			>
-				<div className="cvh-modal-header">
+				<div className="cvh-modal-header cvh-import-header">
 					<div>
 						<h2 className="cvh-modal-title">{t("letterboxd.title")}</h2>
 						<p className="cvh-modal-subtitle">{t("letterboxd.subtitle")}</p>
 					</div>
-					<button
-						type="button"
-						className="cvh-icon-btn"
-						onClick={onClose}
-						disabled={importing}
-					>
-						<CloseIcon size={16} />
-					</button>
+					<div className="cvh-import-header-right">
+						<div className="cvh-import-stepper" aria-hidden="true">
+							<span className={`cvh-step-pill ${currentStep === 1 ? "is-active" : currentStep > 1 ? "is-done" : ""}`}>
+								{t("letterboxd.step.source")}
+							</span>
+							<span className={`cvh-step-pill ${currentStep === 2 ? "is-active" : currentStep > 2 ? "is-done" : ""}`}>
+								{t("letterboxd.step.preview")}
+							</span>
+							<span className={`cvh-step-pill ${currentStep === 3 ? "is-active" : ""}`}>
+								{t("letterboxd.step.done")}
+							</span>
+						</div>
+						<button
+							type="button"
+							className="cvh-icon-btn"
+							onClick={onClose}
+							disabled={importing}
+						>
+							<CloseIcon size={16} />
+						</button>
+					</div>
 				</div>
 
 				{/* STEP 1: Choose Source */}
@@ -589,7 +622,14 @@ export const LetterboxdImportModal: React.FC<LetterboxdImportModalProps> = ({
 										return (
 											<tr
 												key={entry.key}
-												className={isSkipped ? "is-dimmed" : ""}
+												className={`${isSkipped ? "is-dimmed" : "is-clickable"} ${checked ? "is-selected" : ""}`}
+												onClick={(e) => {
+													if (isSkipped || importing) return;
+													if ((e.target as HTMLElement).closest("input")) {
+														return;
+													}
+													toggleRowSelection(entry.key);
+												}}
 											>
 												<td className="cvh-col-check">
 													<input
@@ -624,7 +664,13 @@ export const LetterboxdImportModal: React.FC<LetterboxdImportModalProps> = ({
 															</span>
 														)}
 												</td>
-												<td>{statusLabel(entry.fields.status)}</td>
+												<td>
+													<span
+														className={`cvh-pill cvh-pill-status is-${getImportStatusSlug(entry.fields.status)}`}
+													>
+														{statusLabel(entry.fields.status)}
+													</span>
+												</td>
 												<td>{ratingStr || "—"}</td>
 												<td>
 													<span
@@ -639,7 +685,13 @@ export const LetterboxdImportModal: React.FC<LetterboxdImportModalProps> = ({
 								</tbody>
 							</table>
 							{filteredPlanItems.length > visibleLimit && (
-								<div className="cvh-import-load-more">
+								<div className="cvh-batch-table-footer">
+									<span className="cvh-muted">
+										{t("letterboxd.showingCount", {
+											shown: visibleRows.length,
+											total: filteredPlanItems.length,
+										})}
+									</span>
 									<button
 										type="button"
 										className="cvh-btn-secondary cvh-btn-xs"
@@ -647,7 +699,12 @@ export const LetterboxdImportModal: React.FC<LetterboxdImportModalProps> = ({
 											setVisibleLimit((prev) => prev + INITIAL_VISIBLE_ROWS)
 										}
 									>
-										+{filteredPlanItems.length - visibleLimit}
+										{t("letterboxd.loadMore", {
+											count: Math.min(
+												INITIAL_VISIBLE_ROWS,
+												filteredPlanItems.length - visibleLimit
+											),
+										})}
 									</button>
 								</div>
 							)}
@@ -673,7 +730,7 @@ export const LetterboxdImportModal: React.FC<LetterboxdImportModalProps> = ({
 							</div>
 						)}
 
-						<div className="cvh-modal-footer">
+						<div className="cvh-modal-footer cvh-import-footer">
 							<button
 								type="button"
 								className="cvh-btn-secondary"

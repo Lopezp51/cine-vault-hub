@@ -928,6 +928,10 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 					settings={settings}
 					onClose={handleCloseDetailModal}
 					onSaved={refreshIndex}
+					onDeleted={(deletedPath) => {
+						setItems((prev) => prev.filter((entry) => entry.filePath !== deletedPath));
+						handleCloseDetailModal();
+					}}
 					onPatchItem={handlePatchItem}
 					onSelectItem={handleSelectItem}
 					onExploreFranchise={handleExploreFranchise}

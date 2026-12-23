@@ -48,6 +48,7 @@ export const AddMediaModal: React.FC<AddMediaModalProps> = ({
 	const [status, setStatus] = useState<WatchStatus>("Watchlist");
 	const [rating, setRating] = useState<number | undefined>(undefined);
 	const [favorite, setFavorite] = useState(false);
+	const [seenInCinema, setSeenInCinema] = useState(false);
 	const [genresText, setGenresText] = useState("");
 	const [directorsText, setDirectorsText] = useState("");
 	const [castText, setCastText] = useState("");
@@ -232,6 +233,7 @@ export const AddMediaModal: React.FC<AddMediaModalProps> = ({
 				watchCount: status === "Assistido" ? 1 : 0,
 				firstWatched: status === "Assistido" ? today : undefined,
 				lastWatched: status === "Assistido" ? today : undefined,
+				seenInCinema,
 				owned: Boolean(mediaFormat && mediaFormat !== "Streaming"),
 				mediaFormat: mediaFormat || undefined,
 				streamingServices: streamingText
@@ -272,6 +274,7 @@ export const AddMediaModal: React.FC<AddMediaModalProps> = ({
 					</button>
 				</div>
 
+				<div className="cvh-add-modal-scroll">
 				{/* TMDB Unified Search Box */}
 				{hasTmdbKey ? (
 					<div className="cvh-tmdb-search-box">
@@ -323,6 +326,38 @@ export const AddMediaModal: React.FC<AddMediaModalProps> = ({
 								{tmdbSearching ? t("tmdb.searching") : t("tmdb.searchBtn")}
 							</button>
 						</div>
+
+						{tmdbId !== undefined && (
+							<div className="cvh-tmdb-filled-banner">
+								<div className="cvh-tmdb-filled-left">
+									{poster && (
+										<img
+											src={poster}
+											alt=""
+											className="cvh-tmdb-filled-thumb"
+										/>
+									)}
+									<span className="cvh-pill cvh-pill-list-badge">
+										<SparklesIcon size={11} />
+										<span>
+											{t("addModal.tmdbFilledBadge", { id: tmdbId })}
+										</span>
+									</span>
+								</div>
+								<button
+									type="button"
+									className="cvh-btn-ghost cvh-btn-xs"
+									onClick={() => {
+										setTmdbId(undefined);
+										setImdbId(undefined);
+										setTmdbPosterPath(undefined);
+										setTmdbBackdropPath(undefined);
+									}}
+								>
+									{t("addModal.tmdbClear")}
+								</button>
+							</div>
+						)}
 
 						{tmdbFetchingDetails && (
 							<p className="cvh-muted">{t("tmdb.fetchingDetails")}</p>
@@ -550,21 +585,31 @@ export const AddMediaModal: React.FC<AddMediaModalProps> = ({
 							</label>
 						)}
 
-						<label className="cvh-field cvh-field-check">
-							<input
-								type="checkbox"
-								checked={favorite}
-								onChange={(e) => setFavorite(e.target.checked)}
-							/>
-							<span>{t("detail.favorite")}</span>
-						</label>
+						<div className="cvh-add-toggles-row cvh-field-span2">
+							<label className="cvh-field cvh-field-check">
+								<input
+									type="checkbox"
+									checked={favorite}
+									onChange={(e) => setFavorite(e.target.checked)}
+								/>
+								<span>{t("detail.favorite")}</span>
+							</label>
+							<label className="cvh-field cvh-field-check">
+								<input
+									type="checkbox"
+									checked={seenInCinema}
+									onChange={(e) => setSeenInCinema(e.target.checked)}
+								/>
+								<span>{t("cinema.toggleLabel")}</span>
+							</label>
+						</div>
 					</div>
 
-					<div className="cvh-field">
-						<span>{t("detail.field.rating")}</span>
+					<div className="cvh-add-rating-box">
 						<RatingEditor
 							value={rating}
 							mode={settings.ratingDisplayMode}
+							showShortcuts={false}
 							onChange={setRating}
 						/>
 					</div>
@@ -575,21 +620,30 @@ export const AddMediaModal: React.FC<AddMediaModalProps> = ({
 					</div>
 
 					{error && <p className="cvh-error-text">{error}</p>}
-
-					<div className="cvh-modal-footer">
-						<button
-							type="button"
-							className="cvh-btn-secondary"
-							onClick={onClose}
-							disabled={submitting}
-						>
-							{t("detail.cancel")}
-						</button>
-						<button type="submit" className="cvh-btn-primary" disabled={submitting}>
-							{submitting ? t("addModal.creating") : t("addModal.submit")}
-						</button>
-					</div>
 				</form>
+				</div>
+
+				<div className="cvh-modal-footer cvh-add-modal-footer">
+					<button
+						type="button"
+						className="cvh-btn-secondary"
+						onClick={onClose}
+						disabled={submitting}
+					>
+						{t("detail.cancel")}
+					</button>
+					<button
+						type="button"
+						className="cvh-btn-primary"
+						disabled={submitting}
+						onClick={() => {
+							const form = document.querySelector<HTMLFormElement>(".cvh-add-form");
+							form?.requestSubmit();
+						}}
+					>
+						{submitting ? t("addModal.creating") : t("addModal.submit")}
+					</button>
+				</div>
 			</div>
 		</div>
 	);

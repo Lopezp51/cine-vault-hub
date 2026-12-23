@@ -25,6 +25,7 @@ import {
 	type CuratedList,
 } from "../../data/curatedLists";
 import {
+	deleteMediaNote,
 	openMediaNoteInObsidian,
 	saveCuratedListNote,
 	updateMediaFrontmatter,
@@ -55,6 +56,7 @@ import {
 	SparklesIcon,
 	StatusIcon,
 	TicketIcon,
+	TrashIcon,
 } from "../icons/MediaIcons";
 import { RatingBadge, RatingEditor } from "./RatingControl";
 import { MediaNotebookPanel } from "./MediaNotebookPanel";
@@ -68,6 +70,7 @@ export interface MediaDetailModalProps {
 	settings: CineVaultSettings;
 	onClose: () => void;
 	onSaved: () => void;
+	onDeleted?: (filePath: string) => void;
 	onPatchItem?: (filePath: string, patch: Partial<MediaEditableFields>) => void;
 	onSelectItem: (next: MediaItem) => void;
 	onExploreFranchise?: (franchise: string) => void;
@@ -128,6 +131,7 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 	settings,
 	onClose,
 	onSaved,
+	onDeleted,
 	onPatchItem,
 	onSelectItem,
 	onExploreFranchise,
@@ -136,6 +140,8 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 	const { t, locale, formatMoney, mediaTypeLabel, statusLabel } = useI18n();
 	const [isEditing, setIsEditing] = useState(false);
 	const [saving, setSaving] = useState(false);
+	const [confirmingDelete, setConfirmingDelete] = useState(false);
+	const [deleting, setDeleting] = useState(false);
 	const [draft, setDraft] = useState<MediaEditableFields>(() => mediaItemToEditable(item));
 
 	const [genresText, setGenresText] = useState(() => item.genres.join(", "));
@@ -167,6 +173,8 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 
 	useEffect(() => {
 		setIsEditing(false);
+		setConfirmingDelete(false);
+		setDeleting(false);
 		setShowTmdbPanel(false);
 		setShowLogSession(false);
 		setShowListPicker(false);
@@ -366,7 +374,31 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 		setCastText(item.cast.join(", "));
 		setStreamingText(item.streamingServices.join(", "));
 		setTagsText(item.tags.join(", "));
+		setConfirmingDelete(false);
 		setIsEditing(false);
+	};
+
+	const handleDeleteNote = async (): Promise<void> => {
+		if (deleting || saving) return;
+		if (!confirmingDelete) {
+			setConfirmingDelete(true);
+			return;
+		}
+		setDeleting(true);
+		try {
+			const trashed = await deleteMediaNote(app, item.filePath);
+			if (trashed) {
+				new Notice(t("detail.deletedNotice", { title: item.title }));
+				onDeleted?.(item.filePath);
+				if (!onDeleted) {
+					onSaved();
+					onClose();
+				}
+			}
+		} finally {
+			setDeleting(false);
+			setConfirmingDelete(false);
+		}
 	};
 
 	const runTmdbSearchForCurrentItem = async (): Promise<void> => {
@@ -511,9 +543,25 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 								<>
 									<button
 										type="button"
+										className={`cvh-btn-secondary cvh-btn-sm ${confirmingDelete ? "cvh-btn-danger-confirm" : "cvh-btn-danger-soft"}`}
+										onClick={() => void handleDeleteNote()}
+										onBlur={() => setConfirmingDelete(false)}
+										disabled={saving || deleting}
+									>
+										<TrashIcon size={13} />
+										<span>
+											{deleting
+												? t("detail.deletingNote")
+												: confirmingDelete
+													? t("detail.confirmDeleteNote")
+													: t("detail.deleteNote")}
+										</span>
+									</button>
+									<button
+										type="button"
 										className="cvh-btn-secondary cvh-btn-sm"
 										onClick={handleCancelEdit}
-										disabled={saving}
+										disabled={saving || deleting}
 									>
 										{t("detail.cancel")}
 									</button>
@@ -521,7 +569,7 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 										type="button"
 										className="cvh-btn-primary cvh-btn-sm"
 										onClick={() => void handleSave()}
-										disabled={saving}
+										disabled={saving || deleting}
 									>
 										{saving ? t("detail.saving") : t("detail.save")}
 									</button>
