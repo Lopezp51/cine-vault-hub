@@ -202,6 +202,12 @@ export const MediaNotebookPanel: React.FC<MediaNotebookPanelProps> = ({
 						value={entryText}
 						placeholder={t(`notebook.placeholder.${activeTag}`)}
 						onChange={(e) => setEntryText(e.target.value)}
+						onKeyDown={(e) => {
+							if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && entryText.trim()) {
+								e.preventDefault();
+								void handleAppend(e as unknown as React.FormEvent);
+							}
+						}}
 						className="cvh-textarea"
 					/>
 					<div className="cvh-notebook-submit-row">

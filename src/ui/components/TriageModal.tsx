@@ -12,6 +12,8 @@ import {
 	buildTriageQueue,
 	computeShiftRangeSelection,
 	computeTriageStats,
+	getItemMissingMetadataFields,
+	pickInitialTriagePreset,
 	popUndoEntry,
 	pushUndoEntry,
 	type TriageAction,
@@ -50,6 +52,27 @@ export interface TriageModalProps {
 
 type TriageMode = "flashcard" | "batch";
 
+const BATCH_PAGE_SIZE = 300;
+
+function getTriageStatusSlug(status: WatchStatus): string {
+	switch (status) {
+		case "Assistindo":
+			return "watching";
+		case "Assistido":
+			return "watched";
+		case "Watchlist":
+			return "watchlist";
+		case "Em Dia":
+			return "caughtup";
+		case "Pausado":
+			return "paused";
+		case "Abandonado":
+			return "dropped";
+		case "Biblioteca":
+			return "library";
+	}
+}
+
 const QUICK_RATING_OPTIONS: Array<{ value: number; stars: string; ten: string }> = [
 	{ value: 10, stars: "5★", ten: "10" },
 	{ value: 9, stars: "4.5★", ten: "9" },
@@ -71,18 +94,22 @@ export const TriageModal: React.FC<TriageModalProps> = ({
 }) => {
 	const { t, mediaTypeLabel, statusLabel } = useI18n();
 	const [mode, setMode] = useState<TriageMode>("flashcard");
-	const [preset, setPreset] = useState<TriagePresetId>("unrated");
+	const [preset, setPreset] = useState<TriagePresetId>(() =>
+		pickInitialTriagePreset(computeTriageStats(items))
+	);
 	const [searchQuery, setSearchQuery] = useState("");
 	const [cursor, setCursor] = useState(0);
 	const [autoAdvance, setAutoAdvance] = useState(true);
 	const [undoStack, setUndoStack] = useState<TriageUndoEntry[]>([]);
 	const [busy, setBusy] = useState(false);
+	const [backdropFailedId, setBackdropFailedId] = useState<string | null>(null);
 
 	// Batch table state
 	const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
 	const [anchorId, setAnchorId] = useState<string | null>(null);
 	const [tagInput, setTagInput] = useState("");
 	const [genreInput, setGenreInput] = useState("");
+	const [visibleLimit, setVisibleLimit] = useState(BATCH_PAGE_SIZE);
 
 	// Keep a fresh lookup of items by filePath for persistence & undo
 	const itemsByPathRef = useRef<Map<string, MediaItem>>(new Map());
@@ -356,13 +383,31 @@ export const TriageModal: React.FC<TriageModalProps> = ({
 		setAnchorId(itemId);
 	};
 
-	const presets: Array<{ id: TriagePresetId; label: string }> = [
-		{ id: "unrated", label: t("triage.preset.unrated", { count: stats.unrated }) },
-		{ id: "watchlist", label: t("triage.preset.watchlist", { count: stats.watchlist }) },
-		{ id: "no_genres", label: t("triage.preset.no_genres", { count: stats.noGenres }) },
-		{ id: "incomplete", label: t("triage.preset.incomplete", { count: stats.incomplete }) },
-		{ id: "all", label: t("triage.preset.all", { count: stats.all }) },
+	const presets: Array<{ id: TriagePresetId; label: string; count: number }> = [
+		{ id: "unrated", label: t("triage.presetLabel.unrated"), count: stats.unrated },
+		{ id: "watchlist", label: t("triage.presetLabel.watchlist"), count: stats.watchlist },
+		{ id: "no_genres", label: t("triage.presetLabel.no_genres"), count: stats.noGenres },
+		{ id: "incomplete", label: t("triage.presetLabel.incomplete"), count: stats.incomplete },
+		{ id: "all", label: t("triage.presetLabel.all"), count: stats.all },
 	];
+
+	const currentMissingFields = useMemo(
+		() => (currentItem ? getItemMissingMetadataFields(currentItem) : []),
+		[currentItem]
+	);
+
+	const visibleBatchItems = useMemo(
+		() => queue.slice(0, visibleLimit),
+		[queue, visibleLimit]
+	);
+
+	const visibleBatchIds = useMemo(
+		() => visibleBatchItems.map((i) => i.id),
+		[visibleBatchItems]
+	);
+
+	const progressPct =
+		queue.length > 0 ? Math.min(100, Math.round(((cursor + 1) / queue.length) * 100)) : 0;
 
 	const todayIso = getLocalTodayIso();
 
@@ -434,13 +479,15 @@ export const TriageModal: React.FC<TriageModalProps> = ({
 							<button
 								key={p.id}
 								type="button"
-								className={`cvh-dock-subpill ${preset === p.id ? "is-active" : ""}`}
+								className={`cvh-triage-preset-btn ${preset === p.id ? "is-active" : ""} ${p.count === 0 ? "is-empty" : ""}`}
 								onClick={() => {
 									setPreset(p.id);
 									setCursor(0);
+									setVisibleLimit(BATCH_PAGE_SIZE);
 								}}
 							>
-								{p.label}
+								<span>{p.label}</span>
+								<span className="cvh-triage-preset-count">{p.count}</span>
 							</button>
 						))}
 					</div>
@@ -455,6 +502,7 @@ export const TriageModal: React.FC<TriageModalProps> = ({
 							onChange={(e) => {
 								setSearchQuery(e.target.value);
 								setCursor(0);
+								setVisibleLimit(BATCH_PAGE_SIZE);
 							}}
 						/>
 					</div>
@@ -469,16 +517,19 @@ export const TriageModal: React.FC<TriageModalProps> = ({
 						</div>
 					) : mode === "flashcard" && currentItem ? (
 						<div className="cvh-flashcard-stage">
-							<div
-								className="cvh-flashcard-hero"
-								style={
-									currentItem.backdropUrl
-										? {
-												backgroundImage: `linear-gradient(125deg, color-mix(in srgb, var(--background-secondary) 92%, transparent) 0%, color-mix(in srgb, var(--background-secondary) 86%, transparent) 55%, rgba(12, 14, 19, 0.72) 100%), url("${currentItem.backdropUrl}")`,
-											}
-										: undefined
-								}
-							>
+							<div className="cvh-flashcard-hero">
+								{currentItem.backdropUrl && backdropFailedId !== currentItem.id && (
+									<>
+										<img
+											src={currentItem.backdropUrl}
+											alt=""
+											className="cvh-flashcard-backdrop-img"
+											onError={() => setBackdropFailedId(currentItem.id)}
+										/>
+										<div className="cvh-flashcard-backdrop-scrim" />
+									</>
+								)}
+
 								<div className="cvh-flashcard-poster">
 									{currentItem.posterUrl ? (
 										<img
@@ -501,7 +552,9 @@ export const TriageModal: React.FC<TriageModalProps> = ({
 											<MediaTypeIcon type={currentItem.type} size={12} />
 											<span>{mediaTypeLabel(currentItem.type)}</span>
 										</span>
-										<span className="cvh-pill cvh-pill-subtle">
+										<span
+											className={`cvh-pill cvh-pill-status is-${getTriageStatusSlug(currentItem.status)}`}
+										>
 											<StatusIcon status={currentItem.status} size={12} />
 											<span>{statusLabel(currentItem.status)}</span>
 										</span>
@@ -550,6 +603,19 @@ export const TriageModal: React.FC<TriageModalProps> = ({
 										)}
 									</div>
 
+									{currentMissingFields.length > 0 && (
+										<div className="cvh-triage-missing-row">
+											<span className="cvh-triage-missing-label">
+												{t("triage.missingPrefix")}
+											</span>
+											{currentMissingFields.map((field) => (
+												<span key={field} className="cvh-triage-missing-pill">
+													{t(`triage.missing.${field}`)}
+												</span>
+											))}
+										</div>
+									)}
+
 									{currentItem.genres.length > 0 && (
 										<div className="cvh-chip-list">
 											{currentItem.genres.slice(0, 5).map((g) => (
@@ -566,11 +632,13 @@ export const TriageModal: React.FC<TriageModalProps> = ({
 										</p>
 									)}
 
-									{/* Direct Star Rating + Half-Star Editor */}
+									{/* Compact Interactive Half-Star Editor (no redundant 10-chip strip) */}
 									<div className="cvh-flashcard-rating-row">
 										<RatingEditor
 											value={currentItem.rating}
 											mode={settings.ratingDisplayMode}
+											showShortcuts={false}
+											compact
 											onChange={(val) =>
 												void applyAction(
 													[currentItem],
@@ -582,148 +650,179 @@ export const TriageModal: React.FC<TriageModalProps> = ({
 										/>
 									</div>
 
-									{/* Quick Action Buttons with Keycaps 1–9 */}
-									<div className="cvh-flashcard-actions">
-										{[1, 2, 3, 4, 5].map((star) => (
-											<button
-												key={star}
-												type="button"
-												className={`cvh-triage-key-btn ${currentItem.rating === star * 2 ? "is-active" : ""}`}
-												onClick={() =>
-													void applyAction(
-														[currentItem],
-														{ kind: "setRating", rating: star * 2 },
-														`${currentItem.title} → ${star}★`,
-														{ advanceFlashcard: true }
-													)
-												}
-											>
-												<kbd>{star}</kbd>
-												<span>{star}★</span>
-											</button>
-										))}
+									{/* Grouped Keyboard Action Deck */}
+									<div className="cvh-flashcard-action-deck">
+										<div className="cvh-triage-action-group">
+											<span className="cvh-triage-group-label">
+												{t("triage.group.rating")}
+											</span>
+											<div className="cvh-triage-group-btns">
+												{[1, 2, 3, 4, 5].map((star) => (
+													<button
+														key={star}
+														type="button"
+														className={`cvh-triage-key-btn ${currentItem.rating === star * 2 ? "is-active" : ""}`}
+														onClick={() =>
+															void applyAction(
+																[currentItem],
+																{
+																	kind: "setRating",
+																	rating: star * 2,
+																},
+																`${currentItem.title} → ${star}★`,
+																{ advanceFlashcard: true }
+															)
+														}
+													>
+														<kbd>{star}</kbd>
+														<span>{star}★</span>
+													</button>
+												))}
+											</div>
+										</div>
 
-										<button
-											type="button"
-											className={`cvh-triage-key-btn ${currentItem.status === "Assistido" ? "is-active" : ""}`}
-											onClick={() =>
-												void applyAction(
-													[currentItem],
-													{
-														kind: "setStatus",
-														status: "Assistido",
-														todayIso,
-													},
-													`${currentItem.title} → ${statusLabel("Assistido")}`,
-													{ advanceFlashcard: true }
-												)
-											}
-										>
-											<kbd>6</kbd>
-											<span>{statusLabel("Assistido")}</span>
-										</button>
+										<div className="cvh-triage-action-group">
+											<span className="cvh-triage-group-label">
+												{t("triage.group.status")}
+											</span>
+											<div className="cvh-triage-group-btns">
+												<button
+													type="button"
+													className={`cvh-triage-key-btn ${currentItem.status === "Assistido" ? "is-watched-active" : ""}`}
+													onClick={() =>
+														void applyAction(
+															[currentItem],
+															{
+																kind: "setStatus",
+																status: "Assistido",
+																todayIso,
+															},
+															`${currentItem.title} → ${statusLabel("Assistido")}`,
+															{ advanceFlashcard: true }
+														)
+													}
+												>
+													<kbd>6</kbd>
+													<span>{statusLabel("Assistido")}</span>
+												</button>
 
-										<button
-											type="button"
-											className={`cvh-triage-key-btn ${currentItem.status === "Watchlist" ? "is-active" : ""}`}
-											onClick={() =>
-												void applyAction(
-													[currentItem],
-													{
-														kind: "setStatus",
-														status: "Watchlist",
-														todayIso,
-													},
-													`${currentItem.title} → ${statusLabel("Watchlist")}`,
-													{ advanceFlashcard: true }
-												)
-											}
-										>
-											<kbd>7</kbd>
-											<span>{statusLabel("Watchlist")}</span>
-										</button>
+												<button
+													type="button"
+													className={`cvh-triage-key-btn ${currentItem.status === "Watchlist" ? "is-watchlist-active" : ""}`}
+													onClick={() =>
+														void applyAction(
+															[currentItem],
+															{
+																kind: "setStatus",
+																status: "Watchlist",
+																todayIso,
+															},
+															`${currentItem.title} → ${statusLabel("Watchlist")}`,
+															{ advanceFlashcard: true }
+														)
+													}
+												>
+													<kbd>7</kbd>
+													<span>{statusLabel("Watchlist")}</span>
+												</button>
 
-										<button
-											type="button"
-											className={`cvh-triage-key-btn ${currentItem.status === "Abandonado" ? "is-active" : ""}`}
-											onClick={() =>
-												void applyAction(
-													[currentItem],
-													{
-														kind: "setStatus",
-														status: "Abandonado",
-														todayIso,
-													},
-													`${currentItem.title} → ${statusLabel("Abandonado")}`,
-													{ advanceFlashcard: true }
-												)
-											}
-										>
-											<kbd>8</kbd>
-											<span>{statusLabel("Abandonado")}</span>
-										</button>
+												<button
+													type="button"
+													className={`cvh-triage-key-btn ${currentItem.status === "Abandonado" ? "is-dropped-active" : ""}`}
+													onClick={() =>
+														void applyAction(
+															[currentItem],
+															{
+																kind: "setStatus",
+																status: "Abandonado",
+																todayIso,
+															},
+															`${currentItem.title} → ${statusLabel("Abandonado")}`,
+															{ advanceFlashcard: true }
+														)
+													}
+												>
+													<kbd>8</kbd>
+													<span>{statusLabel("Abandonado")}</span>
+												</button>
+											</div>
+										</div>
 
-										<button
-											type="button"
-											className={`cvh-triage-key-btn ${currentItem.seenInCinema ? "is-cinema-active" : ""}`}
-											onClick={() =>
-												void applyAction(
-													[currentItem],
-													{
-														kind: "setCinema",
-														seenInCinema: !currentItem.seenInCinema,
-													},
-													`${currentItem.title} → ${t("cinema.badge")}`,
-													{ advanceFlashcard: false }
-												)
-											}
-										>
-											<kbd>9</kbd>
-											<TicketIcon size={12} />
-											<span>{t("cinema.badge")}</span>
-										</button>
+										<div className="cvh-triage-action-group">
+											<span className="cvh-triage-group-label">
+												{t("triage.group.flags")}
+											</span>
+											<div className="cvh-triage-group-btns">
+												<button
+													type="button"
+													className={`cvh-triage-key-btn ${currentItem.seenInCinema ? "is-cinema-active" : ""}`}
+													onClick={() =>
+														void applyAction(
+															[currentItem],
+															{
+																kind: "setCinema",
+																seenInCinema:
+																	!currentItem.seenInCinema,
+															},
+															`${currentItem.title} → ${t("cinema.badge")}`,
+															{ advanceFlashcard: false }
+														)
+													}
+												>
+													<kbd>9</kbd>
+													<TicketIcon size={12} />
+													<span>{t("cinema.badge")}</span>
+												</button>
 
-										<button
-											type="button"
-											className={`cvh-triage-key-btn ${currentItem.favorite ? "is-fav-active" : ""}`}
-											onClick={() =>
-												void applyAction(
-													[currentItem],
-													{
-														kind: "setFavorite",
-														favorite: !currentItem.favorite,
-													},
-													`${currentItem.title} → ${t("detail.favorite")}`,
-													{ advanceFlashcard: false }
-												)
-											}
-										>
-											<kbd>F</kbd>
-											<HeartIcon filled={currentItem.favorite} size={12} />
-											<span>{t("detail.favorite")}</span>
-										</button>
+												<button
+													type="button"
+													className={`cvh-triage-key-btn ${currentItem.favorite ? "is-fav-active" : ""}`}
+													onClick={() =>
+														void applyAction(
+															[currentItem],
+															{
+																kind: "setFavorite",
+																favorite: !currentItem.favorite,
+															},
+															`${currentItem.title} → ${t("detail.favorite")}`,
+															{ advanceFlashcard: false }
+														)
+													}
+												>
+													<kbd>F</kbd>
+													<HeartIcon
+														filled={currentItem.favorite}
+														size={12}
+													/>
+													<span>{t("detail.favorite")}</span>
+												</button>
 
-										<button
-											type="button"
-											className={`cvh-triage-key-btn ${currentItem.owned ? "is-active" : ""}`}
-											onClick={() =>
-												void applyAction(
-													[currentItem],
-													{ kind: "setOwned", owned: !currentItem.owned },
-													`${currentItem.title} → ${t("filters.ownedOnly")}`,
-													{ advanceFlashcard: false }
-												)
-											}
-										>
-											<kbd>O</kbd>
-											<DiscIcon size={12} />
-											<span>{t("filters.ownedOnly")}</span>
-										</button>
+												<button
+													type="button"
+													className={`cvh-triage-key-btn ${currentItem.owned ? "is-owned-active" : ""}`}
+													onClick={() =>
+														void applyAction(
+															[currentItem],
+															{
+																kind: "setOwned",
+																owned: !currentItem.owned,
+															},
+															`${currentItem.title} → ${t("filters.ownedOnly")}`,
+															{ advanceFlashcard: false }
+														)
+													}
+												>
+													<kbd>O</kbd>
+													<DiscIcon size={12} />
+													<span>{t("filters.ownedOnly")}</span>
+												</button>
+											</div>
+										</div>
 									</div>
 								</div>
 							</div>
 
-							{/* Flashcard Navigation Footer */}
+							{/* Flashcard Navigation Footer + Progress Bar */}
 							<div className="cvh-flashcard-footer">
 								<div className="cvh-flashcard-nav-left">
 									<button
@@ -735,12 +834,20 @@ export const TriageModal: React.FC<TriageModalProps> = ({
 										<ChevronLeftIcon size={14} />
 										<span>{t("triage.prev")}</span>
 									</button>
-									<span className="cvh-badge">
-										{t("triage.progress", {
-											current: cursor + 1,
-											total: queue.length,
-										})}
-									</span>
+									<div className="cvh-flashcard-progress-pill">
+										<span className="cvh-flashcard-progress-text">
+											{t("triage.progress", {
+												current: cursor + 1,
+												total: queue.length,
+											})}
+										</span>
+										<div className="cvh-flashcard-progress-track">
+											<div
+												className="cvh-flashcard-progress-fill"
+												style={{ width: `${progressPct}%` }}
+											/>
+										</div>
+									</div>
 									<button
 										type="button"
 										className="cvh-btn-secondary cvh-btn-sm"
@@ -765,7 +872,7 @@ export const TriageModal: React.FC<TriageModalProps> = ({
 									</label>
 									<button
 										type="button"
-										className="cvh-btn-ghost cvh-btn-sm"
+										className="cvh-btn-secondary cvh-btn-sm"
 										onClick={() => {
 											onClose();
 											onSelectItem(currentItem);
@@ -777,16 +884,44 @@ export const TriageModal: React.FC<TriageModalProps> = ({
 								</div>
 							</div>
 
-							{/* Compact Shortcuts Legend */}
+							{/* Compact Shortcuts Legend with Crisp Keycaps */}
 							<div className="cvh-triage-shortcuts-bar">
-								<span>{t("triage.shortcut.stars")}</span>
-								<span>{t("triage.shortcut.watched")}</span>
-								<span>{t("triage.shortcut.watchlist")}</span>
-								<span>{t("triage.shortcut.dropped")}</span>
-								<span>{t("triage.shortcut.cinema")}</span>
-								<span>{t("triage.shortcut.fav")}</span>
-								<span>{t("triage.shortcut.nav")}</span>
-								<span>{t("triage.shortcut.undo")}</span>
+								<span className="cvh-shortcut-chip">
+									<kbd>1–5</kbd>
+									<span>{t("triage.group.rating")}</span>
+								</span>
+								<span className="cvh-shortcut-chip">
+									<kbd>6</kbd>
+									<span>{statusLabel("Assistido")}</span>
+								</span>
+								<span className="cvh-shortcut-chip">
+									<kbd>7</kbd>
+									<span>{statusLabel("Watchlist")}</span>
+								</span>
+								<span className="cvh-shortcut-chip">
+									<kbd>8</kbd>
+									<span>{statusLabel("Abandonado")}</span>
+								</span>
+								<span className="cvh-shortcut-chip">
+									<kbd>9</kbd>
+									<span>{t("cinema.badge")}</span>
+								</span>
+								<span className="cvh-shortcut-chip">
+									<kbd>F</kbd>
+									<span>{t("detail.favorite")}</span>
+								</span>
+								<span className="cvh-shortcut-chip">
+									<kbd>O</kbd>
+									<span>{t("filters.ownedOnly")}</span>
+								</span>
+								<span className="cvh-shortcut-chip">
+									<kbd>←/→</kbd>
+									<span>{t("triage.skip")}</span>
+								</span>
+								<span className="cvh-shortcut-chip">
+									<kbd>Ctrl+Z</kbd>
+									<span>{t("triage.undo")}</span>
+								</span>
 							</div>
 						</div>
 					) : (
@@ -800,7 +935,7 @@ export const TriageModal: React.FC<TriageModalProps> = ({
 									<button
 										type="button"
 										className="cvh-btn-ghost cvh-btn-xs"
-										onClick={() => setSelectedIds(new Set(orderedIds))}
+										onClick={() => setSelectedIds(new Set(visibleBatchIds))}
 									>
 										{t("triage.batch.selectAll")}
 									</button>
@@ -1001,13 +1136,15 @@ export const TriageModal: React.FC<TriageModalProps> = ({
 												<input
 													type="checkbox"
 													checked={
-														queue.length > 0 &&
-														selectedIds.size === queue.length
+														visibleBatchIds.length > 0 &&
+														visibleBatchIds.every((id) =>
+															selectedIds.has(id)
+														)
 													}
 													onChange={(e) =>
 														setSelectedIds(
 															e.target.checked
-																? new Set(orderedIds)
+																? new Set(visibleBatchIds)
 																: new Set()
 														)
 													}
@@ -1017,10 +1154,11 @@ export const TriageModal: React.FC<TriageModalProps> = ({
 											<th>{t("triage.col.status")}</th>
 											<th>{t("triage.col.rating")}</th>
 											<th>{t("triage.col.flags")}</th>
+											<th className="cvh-col-action" />
 										</tr>
 									</thead>
 									<tbody>
-										{queue.slice(0, 300).map((item) => {
+										{visibleBatchItems.map((item) => {
 											const checked = selectedIds.has(item.id);
 											return (
 												<tr
@@ -1085,7 +1223,9 @@ export const TriageModal: React.FC<TriageModalProps> = ({
 														</div>
 													</td>
 													<td>
-														<span className="cvh-pill cvh-pill-subtle">
+														<span
+															className={`cvh-pill cvh-pill-status is-${getTriageStatusSlug(item.status)}`}
+														>
 															<StatusIcon
 																status={item.status}
 																size={11}
@@ -1123,11 +1263,49 @@ export const TriageModal: React.FC<TriageModalProps> = ({
 															)}
 														</div>
 													</td>
+													<td className="cvh-col-action">
+														<button
+															type="button"
+															className="cvh-batch-open-btn"
+															title={t("triage.batch.openDetail")}
+															onClick={(e) => {
+																e.stopPropagation();
+																onClose();
+																onSelectItem(item);
+															}}
+														>
+															<ExternalLinkIcon size={13} />
+														</button>
+													</td>
 												</tr>
 											);
 										})}
 									</tbody>
 								</table>
+								{queue.length > visibleLimit && (
+									<div className="cvh-batch-table-footer">
+										<span className="cvh-muted">
+											{t("triage.batch.showingCount", {
+												shown: visibleBatchItems.length,
+												total: queue.length,
+											})}
+										</span>
+										<button
+											type="button"
+											className="cvh-btn-secondary cvh-btn-xs"
+											onClick={() =>
+												setVisibleLimit((n) => n + BATCH_PAGE_SIZE)
+											}
+										>
+											{t("triage.batch.loadMore", {
+												count: Math.min(
+													BATCH_PAGE_SIZE,
+													queue.length - visibleLimit
+												),
+											})}
+										</button>
+									</div>
+								)}
 							</div>
 						</div>
 					)}

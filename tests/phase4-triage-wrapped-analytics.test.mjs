@@ -463,3 +463,55 @@ test("case-insensitive genre merging and wrapped v2 delta + half-star histogram 
 	assert.equal(wrapped2026.topDirectors[0].sampleItems?.length, 2);
 	assert.equal(wrapped2026.topCast[0].sampleItems?.length, 2);
 });
+
+test("triage smart initial preset, missing-metadata detection and curated list membership toggle work cleanly", async () => {
+	const {
+		pickInitialTriagePreset,
+		getItemMissingMetadataFields,
+	} = await importTs("src/data/triage.ts");
+	const {
+		isItemInListLinks,
+		addItemToListEntries,
+		removeItemFromListEntries,
+	} = await importTs("src/data/curatedLists.ts");
+
+	assert.equal(
+		pickInitialTriagePreset({ unrated: 3, watchlist: 10, noGenres: 2, incomplete: 5, all: 20 }),
+		"unrated"
+	);
+	assert.equal(
+		pickInitialTriagePreset({ unrated: 0, watchlist: 153, noGenres: 5, incomplete: 21, all: 1026 }),
+		"incomplete"
+	);
+	assert.equal(
+		pickInitialTriagePreset({ unrated: 0, watchlist: 12, noGenres: 0, incomplete: 0, all: 40 }),
+		"watchlist"
+	);
+	assert.equal(
+		pickInitialTriagePreset({ unrated: 0, watchlist: 0, noGenres: 0, incomplete: 0, all: 40 }),
+		"all"
+	);
+
+	const sparse = makeItem({
+		fileName: "Dune Part Two (2024)",
+		title: "Dune: Part Two",
+		genres: [],
+		directors: ["Denis Villeneuve"],
+		runtimeMin: undefined,
+		poster: undefined,
+	});
+	assert.deepEqual(getItemMissingMetadataFields(sparse), ["genres", "runtime", "poster"]);
+
+	const initialEntries = [
+		{ link: "Interstellar (2014)", note: "Masterpiece" },
+	];
+	assert.equal(isItemInListLinks(initialEntries.map((e) => e.link), sparse), false);
+
+	const added = addItemToListEntries(initialEntries, sparse);
+	assert.equal(added.length, 2);
+	assert.equal(isItemInListLinks(added.map((e) => e.link), sparse), true);
+
+	const removed = removeItemFromListEntries(added, sparse);
+	assert.equal(removed.length, 1);
+	assert.equal(removed[0].note, "Masterpiece");
+});

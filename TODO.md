@@ -29,7 +29,8 @@
   - [x] **Biblioteca** — revisão visual (Dock 2 níveis, filtros estendidos, cards e 3 modos de grade)
   - [x] **Diário** — revisão visual (Bento heatmap, linha do tempo, calendário e mural)
   - [x] **Listas Curadas** — revisão visual (galeria, pódio, prateleira e editorial)
-  - [ ] **Triagem Rápida** — revisão visual (Flashcard `1`–`9` e tabela em lote)
-  - [ ] **Ficha Studio (`MediaDetailModal`)** — revisão final de alinhamento e UX
+  - [x] **Triagem Rápida** — revisão visual (Flashcard `1`–`9` e tabela em lote)
+  - [x] **Ficha Studio (`MediaDetailModal`)** — revisão final de alinhamento e UX
   - [ ] **Seletor de Capas e Banners (TMDB Images)** — manter o download padrão ao criar a nota e permitir trocar pôster (`poster`) e banner (`backdrop`) depois pela Ficha Studio via `/{movie|tv}/{id}/images` (filtros de idioma/sem texto, preview em grade e substituição segura no vault)
+  - [ ] **Pente fino nos Modais Auxiliares & Configurações** — revisão rápida de `AddMediaModal`, `LetterboxdImportModal`, `TmdbSyncPopover` e aba de Configurações (`SettingsTab`)
   - [ ] Evoluir o **Gráfico das Conexões** (substituir/aprimorar a visualização simples atual por um grafo rico de conexões entre obras, franquias, diretores e elenco)

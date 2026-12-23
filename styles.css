@@ -8831,3 +8831,995 @@
 		width: 100%;
 	}
 }
+
+/* ============================================================================
+   Screen Polish v0.4.4 — Obsidian-Safe Modal Buttons, Triagem Rápida & Ficha Studio
+   ============================================================================ */
+
+/* Global Obsidian-safe button shield for .cvh-root & .cvh-modal */
+.cvh-root button.cvh-btn-primary,
+.cvh-modal button.cvh-btn-primary {
+	background: var(--cvh-accent);
+	border: 1px solid color-mix(in srgb, var(--cvh-accent) 85%, #ffffff);
+	color: var(--cvh-accent-fg);
+	font-weight: 650;
+	box-shadow: 0 2px 10px color-mix(in srgb, var(--cvh-accent) 26%, transparent);
+}
+
+.cvh-root button.cvh-btn-primary:hover:not(:disabled),
+.cvh-modal button.cvh-btn-primary:hover:not(:disabled) {
+	background: color-mix(in srgb, var(--cvh-accent) 92%, #ffffff);
+	color: var(--cvh-accent-fg);
+	filter: none;
+}
+
+.cvh-root button.cvh-btn-secondary,
+.cvh-modal button.cvh-btn-secondary {
+	background: color-mix(in srgb, var(--background-secondary) 88%, var(--background-primary));
+	border: 1px solid color-mix(in srgb, var(--background-modifier-border) 92%, transparent);
+	color: var(--text-normal);
+	box-shadow: none;
+}
+
+.cvh-root button.cvh-btn-secondary:hover:not(:disabled),
+.cvh-modal button.cvh-btn-secondary:hover:not(:disabled) {
+	background: var(--background-modifier-hover);
+	border-color: color-mix(in srgb, var(--cvh-accent) 45%, var(--background-modifier-border));
+	color: var(--text-normal);
+}
+
+.cvh-root button.cvh-btn-ghost,
+.cvh-modal button.cvh-btn-ghost {
+	background: transparent;
+	border: 1px solid transparent;
+	color: var(--text-muted);
+	box-shadow: none;
+}
+
+.cvh-root button.cvh-btn-ghost:hover:not(:disabled),
+.cvh-modal button.cvh-btn-ghost:hover:not(:disabled) {
+	background: color-mix(in srgb, var(--background-modifier-hover) 85%, transparent);
+	color: var(--text-normal);
+}
+
+.cvh-root button.cvh-chip-btn,
+.cvh-modal button.cvh-chip-btn {
+	background: color-mix(in srgb, var(--background-primary) 75%, var(--background-secondary));
+	border: 1px solid color-mix(in srgb, var(--background-modifier-border) 88%, transparent);
+	color: var(--text-muted);
+	box-shadow: none;
+	height: auto;
+}
+
+.cvh-root button.cvh-chip-btn:hover,
+.cvh-modal button.cvh-chip-btn:hover {
+	color: var(--text-normal);
+	border-color: var(--cvh-accent-border);
+	background: var(--background-modifier-hover);
+}
+
+.cvh-root button.cvh-chip-btn.is-active,
+.cvh-modal button.cvh-chip-btn.is-active {
+	background: var(--cvh-accent);
+	border-color: var(--cvh-accent);
+	color: var(--cvh-accent-fg);
+	font-weight: 650;
+}
+
+/* Semantic Status Pills (shared between Triage Flashcard & Batch Table) */
+.cvh-pill-status {
+	border: 1px solid color-mix(in srgb, var(--background-modifier-border) 80%, transparent);
+	font-weight: 600;
+}
+
+.cvh-pill-status.is-watched {
+	background: rgba(34, 197, 94, 0.14);
+	border-color: rgba(34, 197, 94, 0.4);
+	color: #4ade80;
+}
+
+.cvh-pill-status.is-watching {
+	background: rgba(56, 189, 248, 0.14);
+	border-color: rgba(56, 189, 248, 0.4);
+	color: #38bdf8;
+}
+
+.cvh-pill-status.is-watchlist {
+	background: rgba(245, 158, 11, 0.14);
+	border-color: rgba(245, 158, 11, 0.4);
+	color: #fbbf24;
+}
+
+.cvh-pill-status.is-caughtup {
+	background: rgba(167, 139, 250, 0.15);
+	border-color: rgba(167, 139, 250, 0.42);
+	color: #c4b5fd;
+}
+
+.cvh-pill-status.is-paused {
+	background: rgba(148, 163, 184, 0.14);
+	border-color: rgba(148, 163, 184, 0.4);
+	color: #cbd5e1;
+}
+
+.cvh-pill-status.is-dropped {
+	background: rgba(239, 68, 68, 0.14);
+	border-color: rgba(239, 68, 68, 0.42);
+	color: #f87171;
+}
+
+.cvh-pill-status.is-library {
+	background: rgba(45, 212, 191, 0.14);
+	border-color: rgba(45, 212, 191, 0.4);
+	color: #5eead4;
+}
+
+/* ============================================================================
+   RatingEditor v2 — Compact Horizontal Score Row
+   ============================================================================ */
+
+.cvh-rating-studio {
+	gap: 8px;
+	padding: 10px 0 2px;
+}
+
+.cvh-rating-studio.is-compact {
+	padding: 4px 0 0;
+	border-top: none;
+	gap: 6px;
+}
+
+.cvh-rating-hint {
+	font-size: 11.5px;
+}
+
+.cvh-rating-main-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 12px;
+}
+
+.cvh-rating-studio.is-compact .cvh-star-box {
+	width: 34px;
+	height: 34px;
+	border-radius: 8px;
+}
+
+.cvh-rating-readout-group {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.cvh-rating-score-readout {
+	font-size: 15px;
+	font-weight: 750;
+	font-variant-numeric: tabular-nums;
+	color: var(--text-muted);
+}
+
+.cvh-rating-score-readout.has-score {
+	color: var(--cvh-star);
+}
+
+/* ============================================================================
+   Triagem Rápida v2 — Flashcard & Batch Table Polish
+   ============================================================================ */
+
+.cvh-triage-modal {
+	width: min(1100px, 95vw);
+	height: min(84vh, 720px);
+	max-height: min(92vh, 880px);
+}
+
+.cvh-triage-body {
+	display: flex;
+	flex-direction: column;
+}
+
+.cvh-triage-empty {
+	flex: 1;
+	min-height: 0;
+}
+
+.cvh-flashcard-stage {
+	flex: 1;
+	min-height: 0;
+	justify-content: space-between;
+}
+
+.cvh-flashcard-hero {
+	flex: 1;
+	align-content: center;
+}
+
+.cvh-batch-stage {
+	flex: 1;
+	min-height: 0;
+}
+
+.cvh-batch-table-wrap {
+	flex: 1;
+	min-height: 0;
+	max-height: none;
+}
+
+.cvh-triage-toolbar {
+	background: color-mix(in srgb, var(--background-secondary) 76%, var(--background-primary));
+}
+
+.cvh-modal button.cvh-triage-preset-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	padding: 5px 10px;
+	height: auto;
+	border-radius: 999px;
+	border: 1px solid color-mix(in srgb, var(--background-modifier-border) 80%, transparent);
+	background: color-mix(in srgb, var(--background-primary) 72%, transparent);
+	color: var(--text-muted);
+	font-size: 12px;
+	font-weight: 500;
+	cursor: pointer;
+	box-shadow: none;
+	transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease;
+}
+
+.cvh-modal button.cvh-triage-preset-btn:hover {
+	color: var(--text-normal);
+	border-color: var(--cvh-accent-border);
+	background: color-mix(in srgb, var(--background-modifier-hover) 80%, transparent);
+}
+
+.cvh-modal button.cvh-triage-preset-btn.is-empty:not(.is-active) {
+	opacity: 0.52;
+}
+
+.cvh-modal button.cvh-triage-preset-btn.is-active {
+	background: color-mix(in srgb, var(--cvh-accent) 16%, transparent);
+	border-color: var(--cvh-accent-border);
+	color: var(--cvh-accent);
+	font-weight: 650;
+}
+
+.cvh-triage-preset-count {
+	font-size: 11px;
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+	padding: 1px 6px;
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--background-modifier-border) 55%, transparent);
+	color: inherit;
+}
+
+.cvh-modal button.cvh-triage-preset-btn.is-active .cvh-triage-preset-count {
+	background: color-mix(in srgb, var(--cvh-accent) 24%, transparent);
+}
+
+/* Flashcard Hero with real <img> backdrop + cinema scrim */
+.cvh-flashcard-hero {
+	position: relative;
+	overflow: hidden;
+	grid-template-columns: 212px minmax(0, 1fr);
+	gap: 24px;
+	padding: 22px 24px;
+	border-radius: 14px;
+	background: color-mix(in srgb, var(--background-secondary) 92%, var(--background-primary));
+	border: 1px solid color-mix(in srgb, var(--background-modifier-border) 82%, transparent);
+}
+
+.cvh-flashcard-backdrop-img {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	object-position: center 22%;
+	opacity: 0.3;
+	filter: saturate(1.08);
+	pointer-events: none;
+	z-index: 0;
+}
+
+.cvh-flashcard-backdrop-scrim {
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(
+		112deg,
+		color-mix(in srgb, var(--background-secondary) 95%, transparent) 0%,
+		color-mix(in srgb, var(--background-secondary) 84%, transparent) 52%,
+		rgba(10, 12, 17, 0.72) 100%
+	);
+	pointer-events: none;
+	z-index: 1;
+}
+
+.cvh-flashcard-poster,
+.cvh-flashcard-info {
+	position: relative;
+	z-index: 2;
+}
+
+.cvh-flashcard-poster {
+	width: 212px;
+	align-self: start;
+	border-radius: 10px;
+	border: 1px solid rgba(255, 255, 255, 0.12);
+	box-shadow: 0 16px 38px rgba(0, 0, 0, 0.52);
+}
+
+.cvh-flashcard-info {
+	gap: 9px;
+}
+
+.cvh-triage-missing-row {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 5px;
+	font-size: 11.5px;
+}
+
+.cvh-triage-missing-label {
+	color: var(--text-muted);
+	font-weight: 600;
+}
+
+.cvh-triage-missing-pill {
+	padding: 2px 7px;
+	border-radius: 999px;
+	font-size: 11px;
+	font-weight: 600;
+	background: rgba(245, 158, 11, 0.13);
+	border: 1px solid rgba(245, 158, 11, 0.34);
+	color: #fbbf24;
+}
+
+/* Grouped Keyboard Action Deck */
+.cvh-flashcard-action-deck {
+	display: flex;
+	flex-direction: column;
+	gap: 9px;
+	margin-top: 6px;
+	padding-top: 12px;
+	border-top: 1px solid color-mix(in srgb, var(--background-modifier-border) 62%, transparent);
+}
+
+.cvh-triage-action-group {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.cvh-triage-group-label {
+	width: 82px;
+	flex-shrink: 0;
+	font-size: 10.5px;
+	font-weight: 700;
+	text-transform: uppercase;
+	letter-spacing: 0.06em;
+	color: var(--text-muted);
+}
+
+.cvh-triage-group-btns {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 6px;
+	flex: 1;
+	min-width: 0;
+}
+
+.cvh-modal button.cvh-triage-key-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	padding: 6px 10px;
+	height: 31px;
+	border-radius: 8px;
+	border: 1px solid color-mix(in srgb, var(--background-modifier-border) 86%, transparent);
+	background: color-mix(in srgb, var(--background-primary) 80%, transparent);
+	color: var(--text-normal);
+	font-size: 12.5px;
+	font-weight: 500;
+	cursor: pointer;
+	box-shadow: none;
+	transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease, transform 100ms ease;
+}
+
+.cvh-modal button.cvh-triage-key-btn:hover {
+	border-color: var(--cvh-accent-border);
+	background: color-mix(in srgb, var(--background-modifier-hover) 92%, transparent);
+	transform: translateY(-1px);
+}
+
+.cvh-modal button.cvh-triage-key-btn.is-active {
+	background: color-mix(in srgb, var(--cvh-accent) 18%, var(--background-primary));
+	border-color: var(--cvh-accent-border);
+	color: var(--cvh-accent);
+	font-weight: 650;
+}
+
+.cvh-modal button.cvh-triage-key-btn.is-watched-active {
+	background: rgba(34, 197, 94, 0.16);
+	border-color: rgba(34, 197, 94, 0.52);
+	color: #4ade80;
+	font-weight: 650;
+}
+
+.cvh-modal button.cvh-triage-key-btn.is-watchlist-active {
+	background: rgba(245, 158, 11, 0.16);
+	border-color: rgba(245, 158, 11, 0.52);
+	color: #fbbf24;
+	font-weight: 650;
+}
+
+.cvh-modal button.cvh-triage-key-btn.is-dropped-active {
+	background: rgba(239, 68, 68, 0.16);
+	border-color: rgba(239, 68, 68, 0.52);
+	color: #f87171;
+	font-weight: 650;
+}
+
+.cvh-modal button.cvh-triage-key-btn.is-cinema-active {
+	background: var(--cvh-cinema-soft);
+	border-color: var(--cvh-cinema-border);
+	color: color-mix(in srgb, #d8b4fe 88%, var(--text-normal));
+	font-weight: 650;
+}
+
+.cvh-modal button.cvh-triage-key-btn.is-fav-active {
+	background: color-mix(in srgb, var(--cvh-favorite) 16%, transparent);
+	border-color: color-mix(in srgb, var(--cvh-favorite) 48%, transparent);
+	color: var(--cvh-favorite);
+	font-weight: 650;
+}
+
+.cvh-modal button.cvh-triage-key-btn.is-owned-active {
+	background: rgba(45, 212, 191, 0.15);
+	border-color: rgba(45, 212, 191, 0.48);
+	color: #5eead4;
+	font-weight: 650;
+}
+
+.cvh-modal button.cvh-triage-key-btn kbd {
+	font-family: var(--font-monospace);
+	font-size: 10.5px;
+	font-weight: 700;
+	line-height: 1;
+	padding: 2px 5px;
+	border-radius: 4px;
+	background: color-mix(in srgb, var(--background-secondary) 92%, transparent);
+	border: 1px solid color-mix(in srgb, var(--background-modifier-border) 88%, transparent);
+	color: var(--text-muted);
+}
+
+/* Flashcard Footer Progress Pill & Shortcut Keycaps */
+.cvh-flashcard-progress-pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 10px;
+	padding: 5px 11px;
+	border-radius: 999px;
+	background: var(--background-secondary);
+	border: 1px solid var(--background-modifier-border);
+}
+
+.cvh-flashcard-progress-text {
+	font-size: 12px;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	color: var(--text-normal);
+}
+
+.cvh-flashcard-progress-track {
+	width: 72px;
+	height: 4px;
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--background-modifier-border) 85%, transparent);
+	overflow: hidden;
+}
+
+.cvh-flashcard-progress-fill {
+	height: 100%;
+	border-radius: 999px;
+	background: var(--cvh-accent);
+	transition: width 180ms ease;
+}
+
+.cvh-triage-shortcuts-bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 14px;
+	padding: 9px 14px;
+	border-radius: 10px;
+	background: color-mix(in srgb, var(--background-secondary) 72%, var(--background-primary));
+	border: 1px solid color-mix(in srgb, var(--background-modifier-border) 68%, transparent);
+}
+
+.cvh-shortcut-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	font-size: 11.5px;
+	color: var(--text-muted);
+}
+
+.cvh-shortcut-chip kbd {
+	font-family: var(--font-monospace);
+	font-size: 10.5px;
+	font-weight: 700;
+	padding: 1px 5px;
+	border-radius: 4px;
+	background: var(--background-primary);
+	border: 1px solid color-mix(in srgb, var(--background-modifier-border) 85%, transparent);
+	color: var(--text-normal);
+}
+
+/* Batch Table Polish */
+.cvh-batch-action-bar {
+	background: color-mix(in srgb, var(--background-secondary) 84%, var(--background-primary));
+	border: 1px solid color-mix(in srgb, var(--background-modifier-border) 82%, transparent);
+}
+
+.cvh-batch-ops .cvh-select,
+.cvh-batch-ops .cvh-input-xs,
+.cvh-batch-ops button.cvh-btn-secondary {
+	height: 30px;
+	min-height: 30px;
+	box-sizing: border-box;
+}
+
+.cvh-batch-table-wrap {
+	background: color-mix(in srgb, var(--background-primary) 92%, transparent);
+}
+
+.cvh-col-action {
+	width: 40px;
+	text-align: right;
+}
+
+.cvh-modal button.cvh-batch-open-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	padding: 0;
+	border-radius: 7px;
+	border: 1px solid transparent;
+	background: transparent;
+	color: var(--text-muted);
+	cursor: pointer;
+	box-shadow: none;
+	opacity: 0.65;
+	transition: opacity 120ms ease, background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.cvh-batch-table tbody tr:hover button.cvh-batch-open-btn {
+	opacity: 1;
+}
+
+.cvh-modal button.cvh-batch-open-btn:hover {
+	background: var(--background-modifier-hover);
+	border-color: var(--cvh-accent-border);
+	color: var(--cvh-accent);
+	opacity: 1;
+}
+
+.cvh-batch-table-footer {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 10px 14px;
+	background: var(--background-secondary);
+	border-top: 1px solid var(--background-modifier-border);
+	font-size: 12px;
+}
+
+/* ============================================================================
+   Ficha Studio v2 — Cinematic Backdrop, Poster Overlap & Obsidian-Safe Controls
+   ============================================================================ */
+
+.cvh-studio-hero {
+	position: relative;
+	overflow: hidden;
+}
+
+.cvh-studio-backdrop-img {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	object-position: center 22%;
+	display: block;
+	pointer-events: none;
+	z-index: 0;
+}
+
+.cvh-studio-backdrop-scrim {
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(
+		180deg,
+		rgba(10, 12, 17, 0.56) 0%,
+		rgba(10, 12, 17, 0.22) 48%,
+		color-mix(in srgb, var(--background-primary) 86%, transparent) 84%,
+		var(--background-primary) 100%
+	);
+	pointer-events: none;
+	z-index: 1;
+}
+
+.cvh-studio-hero-top {
+	position: relative;
+	z-index: 2;
+}
+
+.cvh-studio-hero.has-backdrop .cvh-studio-breadcrumb {
+	backdrop-filter: blur(10px);
+	border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+/* Frosted glass hero buttons over backdrop (preserving gold primary Save button) */
+.cvh-studio-hero.has-backdrop .cvh-studio-actions button.cvh-btn-secondary {
+	background: rgba(14, 16, 22, 0.68);
+	border: 1px solid rgba(255, 255, 255, 0.18);
+	color: rgba(248, 250, 252, 0.94);
+	backdrop-filter: blur(10px);
+}
+
+.cvh-studio-hero.has-backdrop .cvh-studio-actions button.cvh-btn-secondary:hover:not(:disabled) {
+	background: rgba(24, 28, 38, 0.86);
+	border-color: color-mix(in srgb, var(--cvh-accent) 60%, rgba(255, 255, 255, 0.3));
+	color: #ffffff;
+}
+
+.cvh-studio-hero.has-backdrop .cvh-studio-actions button.cvh-studio-close {
+	background: rgba(14, 16, 22, 0.62);
+	border: 1px solid rgba(255, 255, 255, 0.16);
+	color: rgba(248, 250, 252, 0.88);
+	backdrop-filter: blur(10px);
+}
+
+.cvh-studio-hero.has-backdrop .cvh-studio-actions button.cvh-studio-close:hover {
+	background: rgba(239, 68, 68, 0.25);
+	border-color: rgba(239, 68, 68, 0.5);
+	color: #ffffff;
+}
+
+/* Poster gently overlaps the cinematic backdrop for Letterboxd/MUBI depth */
+.cvh-studio-modal.has-cinema-backdrop .cvh-studio-body {
+	padding-top: 8px;
+}
+
+.cvh-studio-modal.has-cinema-backdrop .cvh-studio-left {
+	margin-top: -78px;
+	position: relative;
+	z-index: 3;
+}
+
+.cvh-studio-poster-frame {
+	border: 1px solid rgba(255, 255, 255, 0.14);
+	box-shadow: 0 22px 48px rgba(0, 0, 0, 0.62);
+}
+
+/* Obsidian-Safe Left Quick Switches */
+.cvh-modal button.cvh-switch-tile {
+	width: 100%;
+	height: auto;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	padding: 9px 12px;
+	border-radius: 10px;
+	border: 1px solid color-mix(in srgb, var(--background-modifier-border) 72%, transparent);
+	background: color-mix(in srgb, var(--background-secondary) 74%, var(--background-primary));
+	color: var(--text-normal);
+	font-size: 12.5px;
+	font-weight: 500;
+	cursor: pointer;
+	box-shadow: none;
+	transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease;
+}
+
+.cvh-modal button.cvh-switch-tile:hover {
+	border-color: var(--cvh-accent-border);
+	background: color-mix(in srgb, var(--background-secondary) 94%, var(--background-modifier-hover));
+}
+
+.cvh-modal button.cvh-switch-tile.is-fav-on {
+	background: color-mix(in srgb, var(--cvh-favorite) 11%, var(--background-secondary));
+	border-color: color-mix(in srgb, var(--cvh-favorite) 44%, transparent);
+	color: color-mix(in srgb, var(--cvh-favorite) 88%, var(--text-normal));
+}
+
+.cvh-modal button.cvh-switch-tile.is-cinema-on {
+	background: color-mix(in srgb, var(--cvh-cinema) 12%, var(--background-secondary));
+	border-color: var(--cvh-cinema-border);
+	color: color-mix(in srgb, #d8b4fe 88%, var(--text-normal));
+}
+
+.cvh-modal button.cvh-switch-tile.is-on {
+	background: color-mix(in srgb, var(--cvh-accent) 10%, var(--background-secondary));
+	border-color: var(--cvh-accent-border);
+}
+
+/* Smart Inline List Picker inside Ficha Studio */
+.cvh-inline-list-picker {
+	background: color-mix(in srgb, var(--background-primary) 90%, var(--background-secondary));
+	border: 1px solid color-mix(in srgb, var(--background-modifier-border) 82%, transparent);
+}
+
+.cvh-modal button.cvh-inline-list-opt {
+	width: 100%;
+	height: auto;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 6px 9px;
+	border-radius: 7px;
+	border: 1px solid transparent;
+	background: transparent;
+	color: var(--text-normal);
+	font-size: 12.5px;
+	font-weight: 500;
+	text-align: left;
+	cursor: pointer;
+	box-shadow: none;
+}
+
+.cvh-modal button.cvh-inline-list-opt:hover {
+	background: var(--background-modifier-hover);
+}
+
+.cvh-modal button.cvh-inline-list-opt.is-member {
+	background: color-mix(in srgb, var(--cvh-accent) 12%, transparent);
+	border-color: color-mix(in srgb, var(--cvh-accent) 32%, transparent);
+	color: var(--cvh-accent);
+	font-weight: 600;
+}
+
+.cvh-inline-list-name {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.cvh-inline-list-check {
+	font-weight: 800;
+	color: var(--cvh-accent);
+	flex-shrink: 0;
+}
+
+/* Recessed Segmented Status Rail (Obsidian-safe) */
+.cvh-status-strip {
+	display: grid;
+	grid-template-columns: repeat(7, minmax(0, 1fr));
+	gap: 4px;
+	padding: 4px;
+	border-radius: 11px;
+	background: color-mix(in srgb, var(--background-primary) 86%, transparent);
+	border: 1px solid color-mix(in srgb, var(--background-modifier-border) 72%, transparent);
+}
+
+.cvh-modal button.cvh-status-seg {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 4px;
+	padding: 7px 5px;
+	height: 32px;
+	border-radius: 8px;
+	border: 1px solid transparent;
+	background: transparent;
+	color: var(--text-muted);
+	font-size: 11.5px;
+	font-weight: 500;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	cursor: pointer;
+	box-shadow: none;
+	transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease, box-shadow 120ms ease;
+}
+
+.cvh-modal button.cvh-status-seg:hover {
+	color: var(--text-normal);
+	background: color-mix(in srgb, var(--background-modifier-hover) 85%, transparent);
+}
+
+.cvh-modal button.cvh-status-seg.is-active {
+	font-weight: 650;
+}
+
+.cvh-modal button.cvh-status-seg.is-watching.is-active {
+	background: rgba(56, 189, 248, 0.16);
+	border-color: rgba(56, 189, 248, 0.55);
+	color: #38bdf8;
+	box-shadow: 0 0 10px rgba(56, 189, 248, 0.16);
+}
+
+.cvh-modal button.cvh-status-seg.is-watched.is-active {
+	background: rgba(34, 197, 94, 0.16);
+	border-color: rgba(34, 197, 94, 0.55);
+	color: #4ade80;
+	box-shadow: 0 0 10px rgba(34, 197, 94, 0.16);
+}
+
+.cvh-modal button.cvh-status-seg.is-watchlist.is-active {
+	background: rgba(245, 158, 11, 0.16);
+	border-color: rgba(245, 158, 11, 0.55);
+	color: #fbbf24;
+	box-shadow: 0 0 10px rgba(245, 158, 11, 0.16);
+}
+
+.cvh-modal button.cvh-status-seg.is-caughtup.is-active {
+	background: rgba(167, 139, 250, 0.18);
+	border-color: rgba(167, 139, 250, 0.55);
+	color: #c4b5fd;
+	box-shadow: 0 0 10px rgba(167, 139, 250, 0.16);
+}
+
+.cvh-modal button.cvh-status-seg.is-paused.is-active {
+	background: rgba(148, 163, 184, 0.18);
+	border-color: rgba(148, 163, 184, 0.52);
+	color: #cbd5e1;
+	box-shadow: 0 0 10px rgba(148, 163, 184, 0.14);
+}
+
+.cvh-modal button.cvh-status-seg.is-dropped.is-active {
+	background: rgba(239, 68, 68, 0.16);
+	border-color: rgba(239, 68, 68, 0.55);
+	color: #f87171;
+	box-shadow: 0 0 10px rgba(239, 68, 68, 0.18);
+}
+
+.cvh-modal button.cvh-status-seg.is-library.is-active {
+	background: rgba(45, 212, 191, 0.16);
+	border-color: rgba(45, 212, 191, 0.55);
+	color: #5eead4;
+	box-shadow: 0 0 10px rgba(45, 212, 191, 0.16);
+}
+
+/* Franchise Byline Button & Related Chips (Obsidian-safe) */
+.cvh-modal button.cvh-byline-franchise-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	padding: 2px 9px;
+	height: 23px;
+	border-radius: 999px;
+	border: 1px solid var(--cvh-accent-border);
+	background: color-mix(in srgb, var(--cvh-accent) 12%, transparent);
+	color: var(--cvh-accent);
+	font-size: 12px;
+	font-weight: 600;
+	cursor: pointer;
+	box-shadow: none;
+}
+
+.cvh-modal button.cvh-byline-franchise-btn:hover {
+	background: color-mix(in srgb, var(--cvh-accent) 20%, transparent);
+}
+
+.cvh-modal button.cvh-related-chip {
+	height: auto;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 6px 11px;
+	border-radius: 8px;
+	border: 1px solid color-mix(in srgb, var(--background-modifier-border) 82%, transparent);
+	background: color-mix(in srgb, var(--background-primary) 80%, transparent);
+	color: var(--text-normal);
+	font-size: 12.5px;
+	font-weight: 500;
+	cursor: pointer;
+	box-shadow: none;
+}
+
+.cvh-modal button.cvh-related-chip:hover {
+	border-color: var(--cvh-accent-border);
+	background: var(--background-modifier-hover);
+}
+
+/* Edit Mode Balanced Grids & Selects */
+.cvh-dates-edit-stack {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	padding-top: 8px;
+	border-top: 1px solid color-mix(in srgb, var(--background-modifier-border) 62%, transparent);
+}
+
+.cvh-dates-edit-stack .cvh-dates-edit-grid {
+	padding-top: 0;
+	border-top: none;
+	grid-template-columns: 1fr 1fr 110px;
+}
+
+.cvh-cinema-edit-grid {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 10px;
+}
+
+.cvh-studio-modal .cvh-field select.dropdown {
+	width: 100%;
+	height: 34px;
+	padding: 0 10px;
+	border-radius: 7px;
+	border: 1px solid var(--background-modifier-border);
+	background-color: var(--background-primary);
+	color: var(--text-normal);
+	font-size: 13px;
+}
+
+/* Right Inspector — List Badges & Clickable File Path */
+.cvh-pill-list-badge {
+	background: color-mix(in srgb, var(--cvh-accent) 12%, transparent);
+	border: 1px solid color-mix(in srgb, var(--cvh-accent) 34%, transparent);
+	color: var(--cvh-accent);
+	font-weight: 600;
+}
+
+.cvh-modal button.cvh-file-path-btn {
+	width: 100%;
+	height: auto;
+	display: block;
+	padding: 6px 8px;
+	border-radius: 6px;
+	background: color-mix(in srgb, var(--background-primary) 88%, transparent);
+	border: 1px solid color-mix(in srgb, var(--background-modifier-border) 78%, transparent);
+	color: var(--text-muted);
+	text-align: left;
+	cursor: pointer;
+	box-shadow: none;
+	overflow: hidden;
+	transition: border-color 120ms ease, color 120ms ease;
+}
+
+.cvh-modal button.cvh-file-path-btn:hover {
+	border-color: var(--cvh-accent-border);
+	color: var(--text-normal);
+}
+
+.cvh-modal button.cvh-file-path-btn code {
+	display: block;
+	font-size: 11px;
+	background: transparent;
+	padding: 0;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	color: inherit;
+}
+
+@media (max-width: 960px) {
+	.cvh-studio-modal.has-cinema-backdrop .cvh-studio-left {
+		margin-top: 0;
+	}
+
+	.cvh-status-strip {
+		grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+	}
+
+	.cvh-dates-edit-stack .cvh-dates-edit-grid,
+	.cvh-cinema-edit-grid {
+		grid-template-columns: 1fr;
+	}
+}

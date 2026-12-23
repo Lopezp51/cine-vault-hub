@@ -535,17 +535,32 @@ export function reorderListEntries(
 	return next;
 }
 
-export function addItemToListLinks(links: string[], item: MediaItem): string[] {
-	const target = item.fileName;
-	const lowerTarget = target.toLowerCase();
+export function isItemInListLinks(links: readonly string[], item: MediaItem): boolean {
+	const lowerTarget = item.fileName.toLowerCase();
 	const lowerTitle = item.title.toLowerCase();
-	const exists = links.some((l) => {
+	return links.some((l) => {
 		const clean = l.trim().replace(/\.md$/i, "").toLowerCase();
 		const base = clean.includes("/") ? clean.slice(clean.lastIndexOf("/") + 1) : clean;
 		return base === lowerTarget || base === lowerTitle;
 	});
-	if (exists) return links;
-	return [...links, target];
+}
+
+export function addItemToListLinks(links: string[], item: MediaItem): string[] {
+	if (isItemInListLinks(links, item)) return links;
+	return [...links, item.fileName];
+}
+
+export function removeItemFromListEntries(
+	entries: CuratedListItemEntry[],
+	item: MediaItem
+): CuratedListItemEntry[] {
+	const lowerTarget = item.fileName.toLowerCase();
+	const lowerTitle = item.title.toLowerCase();
+	return entries.filter((entry) => {
+		const clean = entry.link.trim().replace(/\.md$/i, "").toLowerCase();
+		const base = clean.includes("/") ? clean.slice(clean.lastIndexOf("/") + 1) : clean;
+		return base !== lowerTarget && base !== lowerTitle;
+	});
 }
 
 export function addItemToListEntries(
