@@ -230,6 +230,114 @@ test("showcase builds deduplicated Hero, In Progress, Podium Top 5 modes, Dual P
 	assert.equal(picked?.title, "Arrival");
 });
 
+test("showcase v2 deduplicates genre backdrops, supports recent_top window, and varies tied podium/Hall of Fame", async () => {
+	const { buildShowcaseData } = await importTs("src/data/showcase.ts");
+	const { formatAverageRating } = await importTs("src/data/rating.ts");
+
+	assert.equal(formatAverageRating(6.24, "stars", 2), "★ 3.12");
+
+	const items = [
+		makeItem({
+			filePath: "Filmes/Alpha.md",
+			title: "Alpha",
+			rating: 10,
+			favorite: true,
+			lastWatched: "2026-12-01",
+			genres: ["Aventura", "Comédia", "Família"],
+			backdropUrl: "app://local/alpha-bd.jpg",
+			posterUrl: "app://local/alpha-p.jpg",
+		}),
+		makeItem({
+			filePath: "Filmes/Beta.md",
+			title: "Beta",
+			rating: 10,
+			favorite: true,
+			lastWatched: "2026-11-10",
+			genres: ["Aventura", "Comédia"],
+			backdropUrl: "app://local/beta-bd.jpg",
+			posterUrl: "app://local/beta-p.jpg",
+		}),
+		makeItem({
+			filePath: "Filmes/Gamma.md",
+			title: "Gamma",
+			rating: 10,
+			favorite: true,
+			lastWatched: "2026-10-15",
+			genres: ["Família", "Comédia"],
+			backdropUrl: "app://local/gamma-bd.jpg",
+			posterUrl: "app://local/gamma-p.jpg",
+		}),
+		makeItem({
+			filePath: "Filmes/Delta.md",
+			title: "Delta",
+			rating: 10,
+			favorite: true,
+			lastWatched: "2026-09-20",
+			genres: ["Drama"],
+			backdropUrl: "app://local/delta-bd.jpg",
+			posterUrl: "app://local/delta-p.jpg",
+		}),
+		makeItem({
+			filePath: "Filmes/Epsilon.md",
+			title: "Epsilon",
+			rating: 10,
+			favorite: true,
+			lastWatched: "2026-08-05",
+			genres: ["Aventura"],
+			backdropUrl: "app://local/epsilon-bd.jpg",
+			posterUrl: "app://local/epsilon-p.jpg",
+		}),
+		makeItem({
+			filePath: "Filmes/Zeta.md",
+			title: "Zeta",
+			rating: 10,
+			favorite: true,
+			lastWatched: "2024-01-10",
+			genres: ["Drama"],
+			backdropUrl: "app://local/zeta-bd.jpg",
+			posterUrl: "app://local/zeta-p.jpg",
+		}),
+		makeItem({
+			filePath: "Filmes/Eta.md",
+			title: "Eta",
+			rating: 10,
+			favorite: true,
+			lastWatched: "2023-06-10",
+			genres: ["Aventura"],
+			backdropUrl: "app://local/eta-bd.jpg",
+			posterUrl: "app://local/eta-p.jpg",
+		}),
+	];
+
+	const recent = buildShowcaseData(items, "recent_top", undefined, {
+		referenceDateIso: "2026-12-22",
+	});
+	assert.equal(recent.podiumRecentWindow, "6m");
+	// Zeta (2024) and Eta (2023) must be excluded from 6-month recent podium
+	assert.equal(recent.podiumTop5.length, 5);
+	assert.equal(
+		recent.podiumTop5.some((i) => i.title === "Zeta" || i.title === "Eta"),
+		false
+	);
+
+	// Genre backdrops must be 100% unique across all tiles
+	const usedBackdrops = recent.genreTiles.map((g) => g.backdropUrl).filter(Boolean);
+	assert.equal(usedBackdrops.length, new Set(usedBackdrops).size);
+
+	// Hall of Fame exposes full pool count and changes ordering across seeds
+	const hallA = buildShowcaseData(items, "top_rated", undefined, { hallSeed: 11, podiumSeed: 11 });
+	const hallB = buildShowcaseData(items, "top_rated", undefined, { hallSeed: 99991, podiumSeed: 99991 });
+	assert.equal(hallA.hallOfFameTotal, 7);
+	assert.notDeepEqual(
+		hallA.hallOfFame.map((i) => i.title),
+		hallB.hallOfFame.map((i) => i.title)
+	);
+	assert.notDeepEqual(
+		hallA.podiumTop5.map((i) => i.title),
+		hallB.podiumTop5.map((i) => i.title)
+	);
+});
+
 test("mediaNotebook appends cinema quick-logs without altering frontmatter, applies templates idempotently, and generates valid Canvas JSON", async () => {
 	const {
 		appendNotebookEntry,
