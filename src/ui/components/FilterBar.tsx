@@ -13,12 +13,14 @@ import {
 	buildDockLevel2,
 	extractAvailableGenres,
 	hasActiveFilters,
+	type DockSourceEntry,
 	type MediaFilterState,
 } from "../../data/filterAndSort";
 import { formatRating } from "../../data/rating";
 import { extractAvailableFranchises } from "../../data/seriesTracker";
 import { useI18n } from "../../i18n/react";
 import {
+	CloseIcon,
 	DiscIcon,
 	HeartIcon,
 	MediaTypeIcon,
@@ -26,6 +28,8 @@ import {
 	TicketIcon,
 	ViewModeIcon,
 } from "../icons/MediaIcons";
+
+const MAX_COLLAPSED_STREAMINGS = 10;
 
 export interface FilterBarProps {
 	allItems: MediaItem[];
@@ -50,7 +54,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 }) => {
 	const { t, mediaTypeLabel, statusLabel } = useI18n();
 	const [showEmptyTypes, setShowEmptyTypes] = useState(false);
-	const [showEmptySources, setShowEmptySources] = useState(false);
+	const [showAllSources, setShowAllSources] = useState(false);
 
 	const level1 = useMemo(() => buildDockLevel1(allItems), [allItems]);
 	const level2 = useMemo(
@@ -65,9 +69,45 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 	const active = hasActiveFilters(filters);
 
 	const visibleTypes = showEmptyTypes ? level1.all : level1.nonEmpty;
-	const visibleSources = showEmptySources
+
+	const { collapsedSources, hiddenSourcesCount, activeSourceLabel } = useMemo(() => {
+		const streamings = level2.nonEmpty.filter((s) => s.kind === "streaming");
+		const formats = level2.nonEmpty.filter((s) => s.kind === "format");
+
+		const topStreamings = streamings.slice(0, MAX_COLLAPSED_STREAMINGS);
+		const pickedKeys = new Set(topStreamings.map((s) => s.key));
+
+		// Always keep the currently selected source visible even when collapsed
+		if (filters.source && !pickedKeys.has(filters.source)) {
+			const activeMatch =
+				level2.nonEmpty.find((s) => s.key === filters.source) ??
+				level2.empty.find((s) => s.key === filters.source);
+			if (activeMatch && activeMatch.kind === "streaming") {
+				topStreamings.push(activeMatch);
+				pickedKeys.add(activeMatch.key);
+			}
+		}
+
+		const collapsed: DockSourceEntry[] = [...topStreamings, ...formats];
+		const totalAvailable = level2.nonEmpty.length + level2.empty.length;
+		const hidden = Math.max(0, totalAvailable - collapsed.length);
+		const sourceMatch = filters.source
+			? [...level2.nonEmpty, ...level2.empty].find((s) => s.key === filters.source)
+			: undefined;
+
+		return {
+			collapsedSources: collapsed,
+			hiddenSourcesCount: hidden,
+			activeSourceLabel: sourceMatch?.label ?? filters.source?.split(":")[1] ?? "",
+		};
+	}, [level2, filters.source]);
+
+	const visibleSources = showAllSources
 		? [...level2.nonEmpty, ...level2.empty]
-		: level2.nonEmpty;
+		: collapsedSources;
+
+	const streamingSources = visibleSources.filter((s) => s.kind === "streaming");
+	const formatSources = visibleSources.filter((s) => s.kind === "format");
 
 	const update = <K extends keyof MediaFilterState>(key: K, value: MediaFilterState[K]): void => {
 		onChangeFilters({ ...filters, [key]: value });
@@ -79,6 +119,13 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 			type: nextType,
 			source: null,
 		});
+	};
+
+	const formatMinRatingChip = (minRating: number): string => {
+		if (ratingDisplayMode === "ten") return `${minRating}`;
+		const stars = minRating / 2;
+		const starText = Number.isInteger(stars) ? `${stars}★` : `${stars.toFixed(1)}★`;
+		return ratingDisplayMode === "both" ? `${starText} (${minRating})` : starText;
 	};
 
 	return (
@@ -121,8 +168,8 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 				)}
 			</div>
 
-			{/* Level 2 Dock: Streaming Services & Physical Media */}
-			{(visibleSources.length > 0 || level2.empty.length > 0) && (
+			{/* Level 2 Dock: Compact Top Streaming Services & Physical Media */}
+			{(visibleSources.length > 0 || hiddenSourcesCount > 0) && (
 				<div className="cvh-dock-row cvh-dock-level2">
 					<button
 						type="button"
@@ -132,7 +179,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 						{t("dock.allSources")}
 					</button>
 
-					{visibleSources.map((src) => (
+					{streamingSources.map((src) => (
 						<button
 							key={src.key}
 							type="button"
@@ -141,37 +188,66 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 								update("source", filters.source === src.key ? null : src.key)
 							}
 						>
-							{src.kind === "format" && <DiscIcon size={12} />}
 							<span>{src.label}</span>
 							<span className="cvh-dock-count">{src.count}</span>
 						</button>
 					))}
 
-					{level2.empty.length > 0 && (
+					{streamingSources.length > 0 && formatSources.length > 0 && (
+						<span className="cvh-dock-sep" aria-hidden="true" />
+					)}
+
+					{formatSources.map((src) => (
+						<button
+							key={src.key}
+							type="button"
+							className={`cvh-dock-subpill ${filters.source === src.key ? "is-active" : ""} ${src.count === 0 ? "is-empty" : ""}`}
+							onClick={() =>
+								update("source", filters.source === src.key ? null : src.key)
+							}
+						>
+							<DiscIcon size={12} />
+							<span>{src.label}</span>
+							<span className="cvh-dock-count">{src.count}</span>
+						</button>
+					))}
+
+					{hiddenSourcesCount > 0 && (
 						<button
 							type="button"
 							className="cvh-dock-reveal"
-							onClick={() => setShowEmptySources((v) => !v)}
+							onClick={() => setShowAllSources((v) => !v)}
 						>
-							{showEmptySources
-								? t("dock.hideEmpty")
-								: t("dock.revealMore", { count: level2.empty.length })}
+							{showAllSources
+								? t("dock.collapseSources")
+								: t("dock.revealMoreSources", { count: hiddenSourcesCount })}
 						</button>
 					)}
 				</div>
 			)}
 
-			{/* Controls row: search, filters, sort, view modes */}
+			{/* Controls row: search, filters, sort, live count, view modes */}
 			<div className="cvh-controls-row">
 				<div className="cvh-search-box">
 					<SearchIcon size={14} className="cvh-search-icon" />
 					<input
-						type="search"
+						type="text"
 						value={filters.searchQuery}
 						placeholder={t("filters.searchPlaceholder")}
 						onChange={(e) => update("searchQuery", e.target.value)}
 						className="cvh-search-input"
 					/>
+					{filters.searchQuery.length > 0 && (
+						<button
+							type="button"
+							className="cvh-search-clear"
+							title={t("filters.clearSearch")}
+							aria-label={t("filters.clearSearch")}
+							onClick={() => update("searchQuery", "")}
+						>
+							<CloseIcon size={13} />
+						</button>
+					)}
 				</div>
 
 				<div className="cvh-filter-selects">
@@ -279,6 +355,15 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 				</div>
 
 				<div className="cvh-controls-right">
+					<span className="cvh-live-count">
+						{active
+							? t("toolbar.filteredItems", {
+									shown: filteredCount,
+									total: allItems.length,
+								})
+							: t("toolbar.totalItems", { count: allItems.length })}
+					</span>
+
 					<select
 						className="dropdown cvh-select"
 						aria-label={t("sort.label")}
@@ -310,15 +395,103 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 				</div>
 			</div>
 
+			{/* Universal Active Filter Bar */}
 			{active && (
 				<div className="cvh-active-bar">
 					<div className="cvh-active-chips">
-						<span className="cvh-muted">
-							{t("toolbar.filteredItems", {
-								shown: filteredCount,
-								total: allItems.length,
-							})}
-						</span>
+						{filters.type !== "all" && (
+							<button
+								type="button"
+								className="cvh-filter-chip-dismiss"
+								onClick={() => selectType("all")}
+							>
+								{mediaTypeLabel(filters.type)} ×
+							</button>
+						)}
+						{filters.source !== null && (
+							<button
+								type="button"
+								className="cvh-filter-chip-dismiss"
+								onClick={() => update("source", null)}
+							>
+								{activeSourceLabel} ×
+							</button>
+						)}
+						{filters.status !== "all" && (
+							<button
+								type="button"
+								className="cvh-filter-chip-dismiss"
+								onClick={() => update("status", "all")}
+							>
+								{statusLabel(filters.status)} ×
+							</button>
+						)}
+						{filters.genre !== "all" && (
+							<button
+								type="button"
+								className="cvh-filter-chip-dismiss"
+								onClick={() => update("genre", "all")}
+							>
+								{filters.genre} ×
+							</button>
+						)}
+						{filters.franchise !== "all" && (
+							<button
+								type="button"
+								className="cvh-filter-chip-dismiss"
+								onClick={() => update("franchise", "all")}
+							>
+								{filters.franchise} ×
+							</button>
+						)}
+						{filters.minRating > 0 && (
+							<button
+								type="button"
+								className="cvh-filter-chip-dismiss"
+								onClick={() => update("minRating", 0)}
+							>
+								{t("filters.minRatingChip", {
+									rating: formatMinRatingChip(filters.minRating),
+								})}{" "}
+								×
+							</button>
+						)}
+						{filters.onlyFavorites && (
+							<button
+								type="button"
+								className="cvh-filter-chip-dismiss"
+								onClick={() => update("onlyFavorites", false)}
+							>
+								{t("filters.favoritesOnly")} ×
+							</button>
+						)}
+						{filters.onlyOwned && (
+							<button
+								type="button"
+								className="cvh-filter-chip-dismiss"
+								onClick={() => update("onlyOwned", false)}
+							>
+								{t("filters.ownedOnly")} ×
+							</button>
+						)}
+						{filters.onlyCinema && (
+							<button
+								type="button"
+								className="cvh-filter-chip-dismiss"
+								onClick={() => update("onlyCinema", false)}
+							>
+								{t("filters.cinemaOnly")} ×
+							</button>
+						)}
+						{filters.searchQuery.trim().length > 0 && (
+							<button
+								type="button"
+								className="cvh-filter-chip-dismiss"
+								onClick={() => update("searchQuery", "")}
+							>
+								{t("filters.searchChip", { query: filters.searchQuery.trim() })} ×
+							</button>
+						)}
 						{filters.decade !== "all" && (
 							<button
 								type="button"

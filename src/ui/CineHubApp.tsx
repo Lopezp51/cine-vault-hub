@@ -834,6 +834,9 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 							ratingDisplayMode={settings.ratingDisplayMode}
 							onSelectItem={handleSelectItem}
 							onExploreGenre={handleExploreGenre}
+							onOpenLibraryFilter={handleApplyAnalyticsFilter}
+							onOpenDiary={() => handleChangeTab("diary")}
+							onOpenAnalytics={() => handleChangeTab("analytics")}
 						/>
 					) : activeTab === "diary" ? (
 						<DiaryView

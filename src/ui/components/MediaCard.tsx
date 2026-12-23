@@ -230,6 +230,11 @@ const MediaCardInner: React.FC<MediaCardProps> = ({
 								{item.runtimeMin && (
 									<span>{t("card.runtimeMin", { min: item.runtimeMin })}</span>
 								)}
+								{item.directors.length > 0 && (
+									<span className="cvh-wide-director">
+										{item.directors[0]}
+									</span>
+								)}
 							</div>
 						</div>
 						{badges.showFavorite && (
@@ -368,10 +373,16 @@ const MediaCardInner: React.FC<MediaCardProps> = ({
 				)}
 
 				{(item.seenInCinema ||
+					item.watchCount > 1 ||
 					(badges.showOwnedFormat &&
 						item.mediaFormat &&
 						item.mediaFormat !== "Streaming")) && (
 					<div className="cvh-poster-bottom-badges">
+						{item.watchCount > 1 && (
+							<span className="cvh-pill cvh-pill-owned">
+								{t("card.rewatchBadge", { count: item.watchCount })}
+							</span>
+						)}
 						{item.seenInCinema && (
 							<span
 								className="cvh-pill cvh-pill-cinema"
