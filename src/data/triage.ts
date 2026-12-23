@@ -33,17 +33,35 @@ export type TriageAction =
 	| { kind: "addGenre"; genre: string }
 	| { kind: "setFranchise"; franchise: string };
 
+export type TriageMissingField = "genres" | "directors" | "runtime" | "poster";
+
 export function isItemUnratedWatched(item: MediaItem): boolean {
 	return item.status === "Assistido" && item.rating === undefined;
 }
 
+export function getItemMissingMetadataFields(item: MediaItem): TriageMissingField[] {
+	const missing: TriageMissingField[] = [];
+	if (item.genres.length === 0) missing.push("genres");
+	if (item.directors.length === 0) missing.push("directors");
+	if (item.runtimeMin === undefined) missing.push("runtime");
+	if (!item.poster) missing.push("poster");
+	return missing;
+}
+
 export function isItemMissingMetadata(item: MediaItem): boolean {
-	return (
-		item.genres.length === 0 ||
-		item.directors.length === 0 ||
-		item.runtimeMin === undefined ||
-		!item.poster
-	);
+	return getItemMissingMetadataFields(item).length > 0;
+}
+
+/**
+ * Picks the most actionable non-empty triage preset when opening the modal so
+ * the user does not land on an empty queue while other queues still have items.
+ */
+export function pickInitialTriagePreset(stats: TriageQueueStats): TriagePresetId {
+	if (stats.unrated > 0) return "unrated";
+	if (stats.incomplete > 0) return "incomplete";
+	if (stats.noGenres > 0) return "no_genres";
+	if (stats.watchlist > 0) return "watchlist";
+	return "all";
 }
 
 export function computeTriageStats(items: MediaItem[]): TriageQueueStats {
