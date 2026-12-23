@@ -25,10 +25,11 @@
 - [ ] **Revisão Final — Polimento de Telas & Gráfico de Conexões (`v1.0.0`)**
   - [x] **Analytics v2** (escopo Assistidos/Acervo, histograma 10 barras `½★–5★`, décadas/25 anos, Top Elenco + mini-pôsteres, Marcos e CSS blindado)
   - [x] **Retrospectiva Anual / Wrapped v2** (média decimal + delta histórico, ingresso largo *Na Telona*, 12 meses alinhados, Abertura & Fechamento, 10 barras e Recordes 3×2)
-  - [ ] **Vitrine (Home)** — revisão visual e ressalvas guardadas
-  - [ ] **Biblioteca** — revisão visual (Dock 2 níveis, filtros, cards e grade)
+  - [x] **Vitrine (Home)** — revisão visual (Hero cinematográfico, *Em Andamento*, *Pódio Top 5*, painel duplo e descoberta)
+  - [x] **Biblioteca** — revisão visual (Dock 2 níveis, filtros estendidos, cards e 3 modos de grade)
   - [ ] **Diário** — revisão visual (Bento heatmap, linha do tempo, calendário e mural)
   - [ ] **Listas Curadas** — revisão visual (galeria, pódio, prateleira e editorial)
   - [ ] **Triagem Rápida** — revisão visual (Flashcard `1`–`9` e tabela em lote)
   - [ ] **Ficha Studio (`MediaDetailModal`)** — revisão final de alinhamento e UX
+  - [ ] **Seletor de Capas e Banners (TMDB Images)** — manter o download padrão ao criar a nota e permitir trocar pôster (`poster`) e banner (`backdrop`) depois pela Ficha Studio via `/{movie|tv}/{id}/images` (filtros de idioma/sem texto, preview em grade e substituição segura no vault)
   - [ ] Evoluir o **Gráfico das Conexões** (substituir/aprimorar a visualização simples atual por um grafo rico de conexões entre obras, franquias, diretores e elenco)
