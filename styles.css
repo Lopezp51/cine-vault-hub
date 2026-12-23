@@ -5472,18 +5472,25 @@
 	color: var(--cvh-accent);
 }
 
-.cvh-diary-poster-rewatch {
+.cvh-diary-poster-badges {
 	position: absolute;
 	top: 8px;
 	right: 8px;
 	z-index: 3;
 	display: inline-flex;
 	align-items: center;
+	gap: 5px;
+}
+
+.cvh-diary-poster-rewatch {
+	display: inline-flex;
+	align-items: center;
 	justify-content: center;
 	width: 24px;
 	height: 24px;
 	border-radius: 999px;
-	background: rgba(12, 14, 19, 0.8);
+	background: rgba(12, 14, 19, 0.84);
+	border: 1px solid rgba(56, 189, 248, 0.45);
 	color: #38bdf8;
 }
 
@@ -5930,9 +5937,6 @@
 }
 
 .cvh-diary-poster-cinema {
-	position: absolute;
-	top: 8px;
-	right: 8px;
 	width: 24px;
 	height: 24px;
 	border-radius: 999px;
@@ -7974,5 +7978,856 @@
 
 	.cvh-flashcard-poster {
 		width: 150px;
+	}
+}
+
+/* ============================================================================
+   Screen Polish — Diary & Curated Lists (Obsidian-Safe Hardening)
+   ============================================================================ */
+
+/* Heatmap with Month Labels & Weekday Gutter */
+.cvh-bento-head-left {
+	display: inline-flex;
+	align-items: baseline;
+	flex-wrap: wrap;
+	gap: 4px;
+}
+
+.cvh-heatmap-canvas {
+	display: flex;
+	align-items: flex-start;
+	gap: 6px;
+	width: max-content;
+}
+
+.cvh-heatmap-weekdays {
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+	flex-shrink: 0;
+}
+
+.cvh-heatmap-wd-spacer {
+	height: 15px;
+}
+
+.cvh-heatmap-wd {
+	height: 12px;
+	line-height: 12px;
+	font-size: 9.5px;
+	color: var(--text-muted);
+	text-align: right;
+	min-width: 24px;
+}
+
+.cvh-heatmap-columns-wrap {
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+}
+
+.cvh-heatmap-month-row {
+	display: flex;
+	gap: 3px;
+	height: 15px;
+	align-items: center;
+}
+
+.cvh-heatmap-month-cell {
+	width: 12px;
+	min-width: 12px;
+	font-size: 10px;
+	font-weight: 600;
+	color: var(--text-muted);
+	white-space: nowrap;
+	overflow: visible;
+	line-height: 1;
+}
+
+.cvh-heat-cell-swatch {
+	display: inline-block;
+	width: 11px;
+	height: 11px;
+	border-radius: 3px;
+	background: color-mix(in srgb, var(--background-modifier-border) 72%, transparent);
+}
+
+.cvh-heat-cell-swatch.is-lvl-1 {
+	background: color-mix(in srgb, var(--cvh-accent) 32%, var(--background-primary));
+}
+
+.cvh-heat-cell-swatch.is-lvl-2 {
+	background: color-mix(in srgb, var(--cvh-accent) 56%, var(--background-primary));
+}
+
+.cvh-heat-cell-swatch.is-lvl-3 {
+	background: color-mix(in srgb, var(--cvh-accent) 80%, var(--background-primary));
+}
+
+.cvh-heat-cell-swatch.is-lvl-4 {
+	background: var(--cvh-accent);
+}
+
+.cvh-root button.cvh-heat-cell {
+	display: block;
+	width: 12px;
+	height: 12px;
+	min-width: 12px;
+	min-height: 12px;
+	padding: 0;
+	margin: 0;
+	border: none;
+	border-radius: 3px;
+	box-shadow: none;
+	line-height: 1;
+	background: color-mix(in srgb, var(--background-modifier-border) 72%, transparent);
+	transition: transform 100ms ease, filter 100ms ease;
+}
+
+.cvh-root button.cvh-heat-cell:disabled {
+	opacity: 1;
+	cursor: default;
+}
+
+.cvh-root button.cvh-heat-cell.is-outside {
+	opacity: 0.14;
+	pointer-events: none;
+}
+
+.cvh-root button.cvh-heat-cell.is-lvl-1 {
+	background: color-mix(in srgb, var(--cvh-accent) 32%, var(--background-primary));
+}
+
+.cvh-root button.cvh-heat-cell.is-lvl-2 {
+	background: color-mix(in srgb, var(--cvh-accent) 56%, var(--background-primary));
+}
+
+.cvh-root button.cvh-heat-cell.is-lvl-3 {
+	background: color-mix(in srgb, var(--cvh-accent) 80%, var(--background-primary));
+}
+
+.cvh-root button.cvh-heat-cell.is-lvl-4 {
+	background: var(--cvh-accent);
+	box-shadow: 0 0 8px color-mix(in srgb, var(--cvh-accent) 55%, transparent);
+}
+
+.cvh-root button.cvh-heat-cell.is-clickable:hover {
+	transform: scale(1.22);
+	filter: brightness(1.18);
+	z-index: 2;
+}
+
+.cvh-root button.cvh-heat-cell.is-selected {
+	outline: 2px solid var(--text-normal);
+	outline-offset: 1px;
+	z-index: 3;
+}
+
+/* Hardened Monthly Pace Buttons */
+.cvh-root button.cvh-month-bar-btn {
+	height: auto;
+	box-shadow: none;
+}
+
+/* Diary 10-Bar Half-Star Interactive Histogram */
+.cvh-diary-half-hist {
+	display: grid;
+	grid-template-columns: repeat(10, minmax(0, 1fr));
+	gap: 4px;
+	align-items: end;
+}
+
+.cvh-root button.cvh-diary-half-col {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 4px;
+	width: 100%;
+	height: auto;
+	padding: 3px 1px;
+	border: 1px solid transparent;
+	border-radius: 6px;
+	background: transparent;
+	color: var(--text-normal);
+	box-shadow: none;
+	cursor: pointer;
+	transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.cvh-root button.cvh-diary-half-col:disabled {
+	cursor: default;
+	opacity: 0.7;
+}
+
+.cvh-root button.cvh-diary-half-col:not(:disabled):hover {
+	background: var(--background-modifier-hover);
+}
+
+.cvh-root button.cvh-diary-half-col.is-active {
+	background: var(--cvh-accent-soft);
+	border-color: var(--cvh-accent-border);
+}
+
+.cvh-diary-half-count {
+	font-size: 10px;
+	font-weight: 700;
+	min-height: 13px;
+	line-height: 13px;
+	color: var(--text-muted);
+	font-variant-numeric: tabular-nums;
+}
+
+.cvh-diary-half-col.is-peak .cvh-diary-half-count,
+.cvh-diary-half-col.is-active .cvh-diary-half-count {
+	color: var(--cvh-accent);
+}
+
+.cvh-diary-half-track {
+	width: 100%;
+	height: 58px;
+	border-radius: 4px 4px 2px 2px;
+	background: var(--background-primary);
+	display: flex;
+	align-items: flex-end;
+	overflow: hidden;
+}
+
+.cvh-diary-half-fill {
+	width: 100%;
+	border-radius: 4px 4px 0 0;
+	background: linear-gradient(
+		180deg,
+		var(--cvh-star) 0%,
+		color-mix(in srgb, var(--cvh-accent) 70%, transparent) 100%
+	);
+	transition: height 180ms ease, filter 120ms ease;
+}
+
+.cvh-diary-half-col.is-peak .cvh-diary-half-fill,
+.cvh-diary-half-col.is-active .cvh-diary-half-fill {
+	background: linear-gradient(180deg, #fcd34d 0%, var(--cvh-accent) 100%);
+}
+
+.cvh-diary-half-col.is-zero .cvh-diary-half-fill {
+	opacity: 0.22;
+}
+
+.cvh-diary-half-label {
+	font-size: 9.5px;
+	font-weight: 600;
+	color: var(--text-muted);
+	white-space: nowrap;
+}
+
+/* Clickable Cinema Strip & Meta */
+.cvh-root button.cvh-pill-clickable {
+	height: auto;
+	box-shadow: none;
+	cursor: pointer;
+	transition: filter 120ms ease, transform 120ms ease;
+}
+
+.cvh-root button.cvh-pill-clickable:hover {
+	filter: brightness(1.12);
+}
+
+.cvh-root button.cvh-pill-clickable.is-active {
+	box-shadow: 0 0 0 2px var(--cvh-cinema-border);
+}
+
+.cvh-diary-strip-meta {
+	display: inline-flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.cvh-diary-year-select {
+	height: 28px;
+	padding: 0 24px 0 10px;
+	font-size: 12px;
+	border-radius: 999px;
+}
+
+.cvh-diary-year-select.is-active {
+	border-color: var(--cvh-accent-border);
+	color: var(--cvh-accent);
+	font-weight: 650;
+}
+
+/* Active Secondary Filter Chips */
+.cvh-diary-active-chips {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+	padding: 8px 12px;
+	border-radius: 10px;
+	background: color-mix(in srgb, var(--background-secondary) 75%, transparent);
+	border: 1px solid color-mix(in srgb, var(--background-modifier-border) 75%, transparent);
+}
+
+.cvh-root button.cvh-active-filter-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	height: auto;
+	padding: 4px 10px;
+	border-radius: 999px;
+	border: 1px solid var(--cvh-accent-border);
+	background: var(--cvh-accent-soft);
+	color: var(--text-normal);
+	font-size: 12px;
+	font-weight: 600;
+	cursor: pointer;
+	box-shadow: none;
+}
+
+.cvh-root button.cvh-active-filter-chip:hover {
+	filter: brightness(1.12);
+}
+
+/* Editorial Card Contrast, Confirm Delete & Interactive Sidebar */
+.cvh-diary-stars-col {
+	background: color-mix(in srgb, var(--background-primary) 86%, transparent);
+	border: 1px solid color-mix(in srgb, var(--background-modifier-border) 85%, transparent);
+	backdrop-filter: blur(6px);
+}
+
+.cvh-diary-star-num {
+	font-size: 11px;
+	font-weight: 650;
+	color: var(--text-muted);
+	font-variant-numeric: tabular-nums;
+}
+
+.cvh-diary-editorial-card:hover .cvh-diary-del-btn,
+.cvh-diary-editorial-card:focus-within .cvh-diary-del-btn {
+	opacity: 1;
+}
+
+.cvh-root button.cvh-diary-del-btn.is-confirming {
+	opacity: 1;
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	height: auto;
+	padding: 5px 10px;
+	border-radius: 7px;
+	border: 1px solid rgba(239, 68, 68, 0.65);
+	background: rgba(239, 68, 68, 0.18);
+	color: #f87171;
+	font-size: 11.5px;
+	font-weight: 700;
+	cursor: pointer;
+	box-shadow: none;
+}
+
+.cvh-root button.cvh-rank-bar-btn.is-active {
+	background: var(--cvh-accent-soft);
+	border-color: var(--cvh-accent-border);
+}
+
+.cvh-root button.cvh-sidebar-list-btn {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	width: 100%;
+	height: auto;
+	padding: 6px 8px;
+	border-radius: 8px;
+	border: 1px solid transparent;
+	background: transparent;
+	color: var(--text-normal);
+	font-size: 12.5px;
+	text-align: left;
+	cursor: pointer;
+	box-shadow: none;
+	transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.cvh-root button.cvh-sidebar-list-btn:hover {
+	background: var(--background-modifier-hover);
+	border-color: var(--cvh-accent-border);
+}
+
+.cvh-root button.cvh-sidebar-list-btn.is-active {
+	background: var(--cvh-accent-soft);
+	border-color: var(--cvh-accent-border);
+}
+
+/* Diary Calendar Multi-Session Day Drawer & Empty Day Log */
+.cvh-cal-nav-center {
+	display: inline-flex;
+	align-items: center;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 10px;
+}
+
+.cvh-cal-day-drawer {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	padding: 12px 14px;
+	border-radius: 12px;
+	background: var(--background-primary);
+	border: 1px solid var(--cvh-accent-border);
+}
+
+.cvh-cal-day-drawer-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.cvh-cal-day-drawer-actions {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.cvh-cal-day-drawer-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+	gap: 10px;
+}
+
+.cvh-root button.cvh-cal-drawer-item {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	width: 100%;
+	height: auto;
+	padding: 8px 10px;
+	border-radius: 10px;
+	border: 1px solid var(--background-modifier-border);
+	background: var(--background-secondary);
+	color: var(--text-normal);
+	text-align: left;
+	cursor: pointer;
+	box-shadow: none;
+	transition: border-color 120ms ease, transform 120ms ease;
+}
+
+.cvh-root button.cvh-cal-drawer-item:hover {
+	border-color: var(--cvh-accent-border);
+	transform: translateY(-1px);
+}
+
+.cvh-cal-drawer-thumb {
+	width: 38px;
+	height: 56px;
+	border-radius: 6px;
+	overflow: hidden;
+	background: var(--background-primary);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+}
+
+.cvh-cal-drawer-thumb img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.cvh-cal-drawer-meta {
+	min-width: 0;
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	font-size: 12.5px;
+}
+
+.cvh-cal-drawer-meta strong {
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.cvh-cal-drawer-sub {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 5px;
+}
+
+.cvh-cal-drawer-note {
+	font-size: 11.5px;
+	color: var(--text-muted);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.cvh-cal-cell.is-selected {
+	box-shadow: 0 0 0 2px var(--cvh-accent);
+	border-color: var(--cvh-accent);
+}
+
+.cvh-cal-top-right {
+	position: absolute;
+	top: 7px;
+	right: 7px;
+	z-index: 3;
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+}
+
+.cvh-cal-top-right .cvh-cal-more-badge {
+	position: static;
+}
+
+.cvh-cal-micro-badge {
+	width: 20px;
+	height: 20px;
+	border-radius: 999px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	background: rgba(12, 14, 19, 0.84);
+}
+
+.cvh-cal-micro-badge.is-cinema {
+	color: #d8b4fe;
+	border: 1px solid var(--cvh-cinema-border);
+}
+
+.cvh-cal-micro-badge.is-rewatch {
+	color: #38bdf8;
+	border: 1px solid rgba(56, 189, 248, 0.45);
+}
+
+.cvh-root button.cvh-cal-empty-add {
+	position: absolute;
+	right: 7px;
+	bottom: 7px;
+	width: 26px;
+	height: 26px;
+	padding: 0;
+	border-radius: 7px;
+	border: 1px solid var(--background-modifier-border);
+	background: var(--background-secondary);
+	color: var(--text-muted);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	opacity: 0;
+	cursor: pointer;
+	box-shadow: none;
+	transition: opacity 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.cvh-cal-cell:hover .cvh-cal-empty-add,
+.cvh-cal-cell:focus-within .cvh-cal-empty-add {
+	opacity: 1;
+}
+
+.cvh-root button.cvh-cal-empty-add:hover {
+	color: var(--cvh-accent);
+	border-color: var(--cvh-accent-border);
+}
+
+/* LogSessionModal Selected Card & Hardened Picker Buttons */
+.cvh-root button.cvh-log-picker-item,
+.cvh-modal button.cvh-log-picker-item {
+	width: 100%;
+	height: auto;
+	box-shadow: none;
+	justify-content: flex-start;
+}
+
+.cvh-log-selected-card {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 8px 10px;
+	border-radius: 10px;
+	background: var(--background-secondary);
+	border: 1px solid var(--cvh-accent-border);
+}
+
+.cvh-log-selected-card-info {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	font-size: 13px;
+}
+
+.cvh-log-selected-card-info strong {
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+/* Curated Lists — Gallery Search, Inline Creator, Dynamic Collage */
+.cvh-lists-gallery-search {
+	width: 210px;
+}
+
+.cvh-lists-creator-bar {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 10px;
+	padding: 12px 14px;
+	border-radius: 12px;
+	background: var(--background-secondary);
+	border: 1px solid var(--cvh-accent-border);
+}
+
+.cvh-lists-creator-input {
+	flex: 1;
+	min-width: 200px;
+}
+
+.cvh-list-collage.is-slots-0 {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: linear-gradient(
+		135deg,
+		color-mix(in srgb, var(--cvh-accent) 14%, var(--background-primary)),
+		var(--background-primary)
+	);
+}
+
+.cvh-list-collage-placeholder {
+	color: var(--text-muted);
+	opacity: 0.65;
+}
+
+.cvh-list-collage.is-slots-1 {
+	grid-template-columns: 1fr;
+}
+
+.cvh-list-collage.is-slots-2 {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.cvh-list-collage.is-slots-3 {
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.cvh-list-collage.is-slots-4 {
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.cvh-list-card-progress-block {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	margin-top: 2px;
+}
+
+.cvh-list-card-progress-meta {
+	font-size: 11px;
+}
+
+.cvh-root button.is-imported-tpl {
+	opacity: 0.85;
+}
+
+/* Curated Lists — Obsidian-Safe Hero Inputs & Toolbar */
+.cvh-root input.cvh-list-hero-title-input {
+	width: 100%;
+	height: auto;
+	min-height: 0;
+	line-height: 1.2;
+	font-size: 28px;
+	font-weight: 850;
+	letter-spacing: -0.03em;
+	padding: 4px 8px;
+	margin-left: -8px;
+	border-radius: 8px;
+	border: 1px solid transparent;
+	background: transparent;
+	box-shadow: none;
+	color: #ffffff;
+}
+
+.cvh-root .cvh-list-hero:not(.has-backdrop) input.cvh-list-hero-title-input {
+	color: var(--text-normal);
+}
+
+.cvh-root .cvh-list-hero.has-backdrop input.cvh-list-hero-title-input:hover,
+.cvh-root .cvh-list-hero.has-backdrop input.cvh-list-hero-title-input:focus {
+	border-color: rgba(255, 255, 255, 0.24);
+	background: rgba(12, 14, 19, 0.58);
+}
+
+.cvh-root .cvh-list-hero:not(.has-backdrop) input.cvh-list-hero-title-input:hover,
+.cvh-root .cvh-list-hero:not(.has-backdrop) input.cvh-list-hero-title-input:focus {
+	border-color: var(--background-modifier-border);
+	background: var(--background-primary);
+}
+
+.cvh-root input.cvh-list-hero-desc-input {
+	width: 100%;
+	height: auto;
+	min-height: 0;
+	line-height: 1.4;
+	font-size: 14px;
+	padding: 4px 8px;
+	margin-left: -8px;
+	border-radius: 8px;
+	border: 1px solid transparent;
+	background: transparent;
+	box-shadow: none;
+	color: rgba(241, 245, 249, 0.86);
+}
+
+.cvh-root .cvh-list-hero:not(.has-backdrop) input.cvh-list-hero-desc-input {
+	color: var(--text-muted);
+}
+
+.cvh-root .cvh-list-hero.has-backdrop input.cvh-list-hero-desc-input:hover,
+.cvh-root .cvh-list-hero.has-backdrop input.cvh-list-hero-desc-input:focus {
+	border-color: rgba(255, 255, 255, 0.22);
+	background: rgba(12, 14, 19, 0.58);
+}
+
+.cvh-root .cvh-list-hero:not(.has-backdrop) input.cvh-list-hero-desc-input:hover,
+.cvh-root .cvh-list-hero:not(.has-backdrop) input.cvh-list-hero-desc-input:focus {
+	border-color: var(--background-modifier-border);
+	background: var(--background-primary);
+	color: var(--text-normal);
+}
+
+.cvh-root input.cvh-curator-note-input {
+	height: auto;
+	min-height: 0;
+	box-shadow: none;
+}
+
+.cvh-lists-toolbar-controls {
+	display: inline-flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.cvh-lists-sort-select {
+	height: 30px;
+	font-size: 12px;
+	padding: 0 26px 0 10px;
+}
+
+.cvh-lists-drag-hint {
+	font-size: 12px;
+}
+
+.cvh-lists-add-empty {
+	padding: 10px 12px;
+	font-size: 12.5px;
+	color: var(--text-muted);
+	text-align: center;
+}
+
+/* Curated Lists — Adaptive Top 3 Podium & Contrast Fix */
+.cvh-list-podium-grid.is-count-1 {
+	grid-template-columns: 1fr;
+}
+
+.cvh-list-podium-grid.is-count-2 {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.cvh-list-podium-grid.is-count-3 {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.cvh-list-podium-grid.is-count-3 .cvh-list-podium-card.is-champion {
+	grid-column: span 2;
+}
+
+.cvh-list-podium-card:not(.has-backdrop) .cvh-podium-card-title {
+	color: var(--text-normal);
+}
+
+.cvh-list-podium-card:not(.has-backdrop) .cvh-podium-card-sub {
+	color: var(--text-muted);
+}
+
+.cvh-list-podium-card:not(.has-backdrop) .cvh-podium-curator-note {
+	color: var(--text-muted);
+}
+
+.cvh-podium-rating-line {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+}
+
+.cvh-podium-rating-num {
+	font-size: 12px;
+	font-weight: 650;
+	color: rgba(226, 232, 240, 0.85);
+}
+
+.cvh-list-podium-card:not(.has-backdrop) .cvh-podium-rating-num {
+	color: var(--text-muted);
+}
+
+.cvh-list-podium-card:focus-within .cvh-podium-quick-actions,
+.cvh-shelf-card:focus-within .cvh-shelf-card-actions {
+	opacity: 1;
+}
+
+.cvh-root button.cvh-shelf-mini-btn {
+	padding: 0;
+	box-shadow: none;
+}
+
+.cvh-shelf-note-badge {
+	position: absolute;
+	bottom: 8px;
+	right: 8px;
+	z-index: 3;
+	width: 24px;
+	height: 24px;
+	border-radius: 7px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	background: rgba(12, 14, 19, 0.84);
+	border: 1px solid rgba(255, 255, 255, 0.16);
+	color: var(--cvh-star);
+}
+
+.cvh-pill-missing {
+	background: rgba(239, 68, 68, 0.14);
+	border: 1px solid rgba(239, 68, 68, 0.35);
+	color: #f87171;
+	font-size: 11px;
+}
+
+.cvh-editorial-list-card.is-missing,
+.cvh-shelf-card.is-missing {
+	opacity: 0.82;
+}
+
+@media (max-width: 900px) {
+	.cvh-list-podium-grid.is-count-2,
+	.cvh-list-podium-grid.is-count-3 {
+		grid-template-columns: 1fr;
+	}
+
+	.cvh-list-podium-grid.is-count-3 .cvh-list-podium-card.is-champion {
+		grid-column: span 1;
+	}
+
+	.cvh-diary-search,
+	.cvh-lists-gallery-search {
+		width: 100%;
 	}
 }
