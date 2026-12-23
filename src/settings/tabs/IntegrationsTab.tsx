@@ -6,6 +6,7 @@ import { SettingCard, SettingRow } from "../components/SettingsPrimitives";
 
 export const IntegrationsTab: React.FC<SettingsTabSectionProps> = ({ settings, update }) => {
 	const { t } = useI18n();
+	const [showKey, setShowKey] = useState(false);
 	const [testing, setTesting] = useState(false);
 	const [testStatus, setTestStatus] = useState<{
 		kind: "ok" | "error";
@@ -48,7 +49,7 @@ export const IntegrationsTab: React.FC<SettingsTabSectionProps> = ({ settings, u
 				control={
 					<div className="cvh-tmdb-key-control">
 						<input
-							type="password"
+							type={showKey ? "text" : "password"}
 							value={settings.tmdbApiKey}
 							placeholder={t("settings.tmdbApiKey.placeholder")}
 							onChange={(e) => {
@@ -57,6 +58,13 @@ export const IntegrationsTab: React.FC<SettingsTabSectionProps> = ({ settings, u
 							}}
 							className="cvh-input"
 						/>
+						<button
+							type="button"
+							className="cvh-btn-ghost cvh-btn-sm"
+							onClick={() => setShowKey((v) => !v)}
+						>
+							{showKey ? t("settings.hideKey") : t("settings.showKey")}
+						</button>
 						<button
 							type="button"
 							className="cvh-btn-secondary cvh-btn-sm"

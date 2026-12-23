@@ -73,8 +73,18 @@ export const TmdbSyncPopover: React.FC<TmdbSyncPopoverProps> = ({
 				onClose();
 			}
 		};
+		const onKeyDown = (e: KeyboardEvent): void => {
+			if (e.key === "Escape" && !running) {
+				e.preventDefault();
+				onClose();
+			}
+		};
 		window.addEventListener("mousedown", onDocClick);
-		return () => window.removeEventListener("mousedown", onDocClick);
+		window.addEventListener("keydown", onKeyDown);
+		return () => {
+			window.removeEventListener("mousedown", onDocClick);
+			window.removeEventListener("keydown", onKeyDown);
+		};
 	}, [open, running, onClose]);
 
 	const missingItems = useMemo(() => items.filter(isMissingCoreTmdb), [items]);
@@ -255,42 +265,46 @@ export const TmdbSyncPopover: React.FC<TmdbSyncPopoverProps> = ({
 						<p className="cvh-muted">{t("tmdb.batch.allComplete")}</p>
 					) : (
 						<div className="cvh-popover-body">
-							<div className="cvh-popover-scopes">
-								<label className="cvh-radio-row">
-									<input
-										type="radio"
-										name="cvh-tmdb-scope"
-										checked={scope === "missing"}
-										onChange={() => {
-											setScope("missing");
-											setArmed(false);
-										}}
-									/>
-									<span>
-										{t("tmdb.batch.scopeMissing", {
-											count: missingItems.length,
-										})}
+							<div className="cvh-popover-scopes" role="radiogroup">
+								<button
+									type="button"
+									role="radio"
+									aria-checked={scope === "missing"}
+									className={`cvh-popover-scope-card ${scope === "missing" ? "is-selected" : ""}`}
+									onClick={() => {
+										setScope("missing");
+										setArmed(false);
+									}}
+								>
+									<span className="cvh-popover-scope-left">
+										<span className="cvh-popover-radio-dot" />
+										<span>{t("tmdb.batch.scopeMissingLabel")}</span>
 									</span>
-								</label>
-								<label className="cvh-radio-row">
-									<input
-										type="radio"
-										name="cvh-tmdb-scope"
-										checked={scope === "incomplete"}
-										onChange={() => {
-											setScope("incomplete");
-											setArmed(false);
-										}}
-									/>
-									<span>
-										{t("tmdb.batch.scopeIncomplete", {
-											count: incompleteItems.length,
-										})}
+									<span className="cvh-popover-scope-count">
+										{missingItems.length}
 									</span>
-								</label>
+								</button>
+								<button
+									type="button"
+									role="radio"
+									aria-checked={scope === "incomplete"}
+									className={`cvh-popover-scope-card ${scope === "incomplete" ? "is-selected" : ""}`}
+									onClick={() => {
+										setScope("incomplete");
+										setArmed(false);
+									}}
+								>
+									<span className="cvh-popover-scope-left">
+										<span className="cvh-popover-radio-dot" />
+										<span>{t("tmdb.batch.scopeIncompleteLabel")}</span>
+									</span>
+									<span className="cvh-popover-scope-count">
+										{incompleteItems.length}
+									</span>
+								</button>
 							</div>
 
-							<label className="cvh-field-check">
+							<label className="cvh-field-check cvh-popover-check">
 								<input
 									type="checkbox"
 									checked={downloadLocally}
@@ -299,11 +313,17 @@ export const TmdbSyncPopover: React.FC<TmdbSyncPopoverProps> = ({
 								<span>{t("tmdb.batch.downloadAssets")}</span>
 							</label>
 
+							{armed && (
+								<p className="cvh-popover-confirm-hint">
+									{t("tmdb.batch.confirmHint")}
+								</p>
+							)}
+
 							<div className="cvh-popover-actions">
 								{!armed ? (
 									<button
 										type="button"
-										className="cvh-btn-primary cvh-btn-sm"
+										className="cvh-btn-primary cvh-btn-sm cvh-popover-cta"
 										disabled={targetQueue.length === 0}
 										onClick={() => setArmed(true)}
 									>
@@ -318,7 +338,7 @@ export const TmdbSyncPopover: React.FC<TmdbSyncPopoverProps> = ({
 									<>
 										<button
 											type="button"
-											className="cvh-btn-secondary cvh-btn-xs"
+											className="cvh-btn-secondary cvh-btn-sm"
 											onClick={() => setArmed(false)}
 										>
 											{t("detail.cancel")}
@@ -328,9 +348,12 @@ export const TmdbSyncPopover: React.FC<TmdbSyncPopoverProps> = ({
 											className="cvh-btn-primary cvh-btn-sm"
 											onClick={() => void startBatchSync()}
 										>
-											{t("tmdb.batch.confirm", {
-												count: targetQueue.length,
-											})}
+											<SparklesIcon size={13} />
+											<span>
+												{t("tmdb.batch.confirm", {
+													count: targetQueue.length,
+												})}
+											</span>
 										</button>
 									</>
 								)}

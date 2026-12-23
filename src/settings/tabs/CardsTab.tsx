@@ -105,30 +105,36 @@ export const CardsTab: React.FC<CardsTabProps> = ({ settings, sampleItem, update
 
 				{settings.cardSizingMode === "width" ? (
 					<SettingRow
-						name={`${t("settings.cardWidthPx")} (${settings.cardWidthPx}px)`}
+						name={t("settings.cardWidthPx")}
 						control={
-							<input
-								type="range"
-								min={130}
-								max={280}
-								step={5}
-								value={settings.cardWidthPx}
-								onChange={(e) => update("cardWidthPx", Number(e.target.value))}
-							/>
+							<div className="cvh-range-control">
+								<input
+									type="range"
+									min={130}
+									max={280}
+									step={5}
+									value={settings.cardWidthPx}
+									onChange={(e) => update("cardWidthPx", Number(e.target.value))}
+								/>
+								<span className="cvh-range-val">{settings.cardWidthPx}px</span>
+							</div>
 						}
 					/>
 				) : (
 					<SettingRow
-						name={`${t("settings.gridColumns")} (${settings.gridColumns})`}
+						name={t("settings.gridColumns")}
 						control={
-							<input
-								type="range"
-								min={2}
-								max={10}
-								step={1}
-								value={settings.gridColumns}
-								onChange={(e) => update("gridColumns", Number(e.target.value))}
-							/>
+							<div className="cvh-range-control">
+								<input
+									type="range"
+									min={2}
+									max={10}
+									step={1}
+									value={settings.gridColumns}
+									onChange={(e) => update("gridColumns", Number(e.target.value))}
+								/>
+								<span className="cvh-range-val">{settings.gridColumns}</span>
+							</div>
 						}
 					/>
 				)}
