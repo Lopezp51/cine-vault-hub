@@ -319,6 +319,13 @@ export async function saveCuratedListNote(
 	);
 }
 
+export async function deleteMediaNote(app: App, filePath: string): Promise<boolean> {
+	const abstract = app.vault.getAbstractFileByPath(normalizePath(filePath));
+	if (!(abstract instanceof TFile)) return false;
+	await app.vault.trash(abstract, true);
+	return true;
+}
+
 export async function deleteCuratedListNote(app: App, filePath: string): Promise<void> {
 	const abstract = app.vault.getAbstractFileByPath(normalizePath(filePath));
 	if (!(abstract instanceof TFile)) return;
