@@ -25,6 +25,7 @@ export interface LogSessionModalProps {
 	settings: CineVaultSettings;
 	allItems: MediaItem[];
 	initialItem?: MediaItem;
+	initialDate?: string;
 	onClose: () => void;
 	onLogged: (filePath: string, patch: Partial<MediaEditableFields>) => void;
 }
@@ -34,13 +35,14 @@ export const LogSessionModal: React.FC<LogSessionModalProps> = ({
 	settings,
 	allItems,
 	initialItem,
+	initialDate,
 	onClose,
 	onLogged,
 }) => {
 	const { t } = useI18n();
 	const [selectedItem, setSelectedItem] = useState<MediaItem | null>(initialItem ?? null);
 	const [searchQuery, setSearchQuery] = useState(initialItem ? initialItem.title : "");
-	const [date, setDate] = useState(() => getLocalTodayIso());
+	const [date, setDate] = useState(() => initialDate?.trim().slice(0, 10) || getLocalTodayIso());
 	const [rewatch, setRewatch] = useState(() =>
 		initialItem ? initialItem.watchCount >= 1 : false
 	);
@@ -81,6 +83,8 @@ export const LogSessionModal: React.FC<LogSessionModalProps> = ({
 		setSearchQuery(item.title);
 		setRating(item.rating);
 		setRewatch(item.watchCount >= 1);
+		setCinemaFormat(item.cinemaFormat ?? "2D");
+		setCinemaVenue(item.cinemaVenue ?? "");
 	};
 
 	const handleSubmit = async (e: React.FormEvent): Promise<void> => {
@@ -132,47 +136,74 @@ export const LogSessionModal: React.FC<LogSessionModalProps> = ({
 					{!initialItem ? (
 						<div className="cvh-field">
 							<span>{t("diary.modal.selectMedia")} *</span>
-							<div className="cvh-search-box">
-								<SearchIcon size={14} className="cvh-search-icon" />
-								<input
-									type="text"
-									autoFocus
-									className="cvh-search-input"
-									placeholder={t("diary.modal.searchMedia")}
-									value={searchQuery}
-									onChange={(e) => {
-										setSearchQuery(e.target.value);
-										if (selectedItem && e.target.value !== selectedItem.title) {
+							{selectedItem ? (
+								<div className="cvh-log-selected-card">
+									<div className="cvh-log-picker-thumb">
+										{selectedItem.posterUrl ? (
+											<img src={selectedItem.posterUrl} alt="" />
+										) : (
+											<CalendarIcon size={12} />
+										)}
+									</div>
+									<div className="cvh-log-selected-card-info">
+										<strong>{selectedItem.title}</strong>
+										{selectedItem.year && (
+											<span className="cvh-muted">{selectedItem.year}</span>
+										)}
+									</div>
+									<button
+										type="button"
+										className="cvh-btn-ghost cvh-btn-xs"
+										onClick={() => {
 											setSelectedItem(null);
-										}
-									}}
-								/>
-							</div>
-							{!selectedItem && candidateItems.length > 0 && (
-								<div className="cvh-log-picker-list">
-									{candidateItems.map((cand) => (
-										<button
-											key={cand.id}
-											type="button"
-											className="cvh-log-picker-item"
-											onClick={() => handlePickItem(cand)}
-										>
-											<div className="cvh-log-picker-thumb">
-												{cand.posterUrl ? (
-													<img src={cand.posterUrl} alt="" />
-												) : (
-													<span>•</span>
-												)}
-											</div>
-											<span className="cvh-log-picker-title">
-												{cand.title}
-											</span>
-											{cand.year && (
-												<span className="cvh-muted">{cand.year}</span>
-											)}
-										</button>
-									))}
+											setSearchQuery("");
+										}}
+									>
+										{t("diary.modal.changeMedia")}
+									</button>
 								</div>
+							) : (
+								<>
+									<div className="cvh-search-box">
+										<SearchIcon size={14} className="cvh-search-icon" />
+										<input
+											type="text"
+											autoFocus
+											className="cvh-search-input"
+											placeholder={t("diary.modal.searchMedia")}
+											value={searchQuery}
+											onChange={(e) => setSearchQuery(e.target.value)}
+										/>
+									</div>
+									{candidateItems.length > 0 && (
+										<div className="cvh-log-picker-list">
+											{candidateItems.map((cand) => (
+												<button
+													key={cand.id}
+													type="button"
+													className="cvh-log-picker-item"
+													onClick={() => handlePickItem(cand)}
+												>
+													<div className="cvh-log-picker-thumb">
+														{cand.posterUrl ? (
+															<img src={cand.posterUrl} alt="" />
+														) : (
+															<span>•</span>
+														)}
+													</div>
+													<span className="cvh-log-picker-title">
+														{cand.title}
+													</span>
+													{cand.year && (
+														<span className="cvh-muted">
+															{cand.year}
+														</span>
+													)}
+												</button>
+											))}
+										</div>
+									)}
+								</>
 							)}
 						</div>
 					) : (

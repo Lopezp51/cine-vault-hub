@@ -1,7 +1,11 @@
 import { App, TFile, normalizePath } from "obsidian";
 import type { CineVaultSettings, MediaItem } from "../types/media";
 import { normalizeMediaItem } from "./normalize";
-import { parseCuratedListMarkdown, type CuratedList } from "./curatedLists";
+import {
+	isCuratedListFrontmatter,
+	parseCuratedListMarkdown,
+	type CuratedList,
+} from "./curatedLists";
 
 function stripWikilink(raw: string): string {
 	return raw
@@ -140,9 +144,10 @@ export async function indexCuratedLists(
 	const lists: CuratedList[] = [];
 
 	for (const file of files) {
-		const raw = await app.vault.cachedRead(file);
 		const cache = app.metadataCache.getFileCache(file);
 		const fm = (cache?.frontmatter ?? {}) as Record<string, unknown>;
+		if (!isCuratedListFrontmatter(fm)) continue;
+		const raw = await app.vault.cachedRead(file);
 		lists.push(
 			parseCuratedListMarkdown(raw, fm, file.path, file.basename, {
 				mtime: file.stat.mtime,
