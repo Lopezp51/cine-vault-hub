@@ -27,8 +27,8 @@
   - [x] **Retrospectiva Anual / Wrapped v2** (média decimal + delta histórico, ingresso largo *Na Telona*, 12 meses alinhados, Abertura & Fechamento, 10 barras e Recordes 3×2)
   - [x] **Vitrine (Home)** — revisão visual (Hero cinematográfico, *Em Andamento*, *Pódio Top 5*, painel duplo e descoberta)
   - [x] **Biblioteca** — revisão visual (Dock 2 níveis, filtros estendidos, cards e 3 modos de grade)
-  - [ ] **Diário** — revisão visual (Bento heatmap, linha do tempo, calendário e mural)
-  - [ ] **Listas Curadas** — revisão visual (galeria, pódio, prateleira e editorial)
+  - [x] **Diário** — revisão visual (Bento heatmap, linha do tempo, calendário e mural)
+  - [x] **Listas Curadas** — revisão visual (galeria, pódio, prateleira e editorial)
   - [ ] **Triagem Rápida** — revisão visual (Flashcard `1`–`9` e tabela em lote)
   - [ ] **Ficha Studio (`MediaDetailModal`)** — revisão final de alinhamento e UX
   - [ ] **Seletor de Capas e Banners (TMDB Images)** — manter o download padrão ao criar a nota e permitir trocar pôster (`poster`) e banner (`backdrop`) depois pela Ficha Studio via `/{movie|tv}/{id}/images` (filtros de idioma/sem texto, preview em grade e substituição segura no vault)
