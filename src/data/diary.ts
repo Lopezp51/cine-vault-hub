@@ -33,6 +33,13 @@ export interface DiaryMonthGroup {
 	entries: DiaryTimelineEntry[];
 }
 
+export interface DiaryHalfStarBucket {
+	rating: number; // 1..10 canonical scale
+	stars: number; // 0.5..5.0
+	label: string;
+	count: number;
+}
+
 export interface DiaryStats {
 	totalSessions: number;
 	uniqueTitles: number;
@@ -40,7 +47,9 @@ export interface DiaryStats {
 	cinemaSessions: number;
 	avgRating: number | null;
 	totalRuntimeMin: number;
+	longestStreakDays: number;
 	starHistogram: Array<{ bucket: number; count: number }>;
+	halfStarHistogram: DiaryHalfStarBucket[];
 	topGenres: Array<{ name: string; count: number }>;
 	topDirectors: Array<{ name: string; count: number }>;
 }
@@ -54,9 +63,15 @@ export interface DiaryHeatmapCell {
 	month: number;
 }
 
+export interface DiaryHeatmapMonthLabel {
+	month: number; // 1..12
+	weekIndex: number;
+}
+
 export interface DiaryHeatmapData {
 	year: number;
 	weeks: DiaryHeatmapCell[][];
+	monthLabels: DiaryHeatmapMonthLabel[];
 	monthlyCounts: number[]; // length 12 (Jan..Dec)
 	maxMonthCount: number;
 	activeDays: number;
@@ -163,12 +178,20 @@ export function filterDiaryEntries(
 	options: {
 		year?: number | "all";
 		month?: number | "all";
+		day?: string | null;
 		onlyRewatches?: boolean;
 		onlyCinema?: boolean;
+		exactRating?: number | null;
+		genre?: string | null;
+		director?: string | null;
 		searchQuery?: string;
 	}
 ): DiaryTimelineEntry[] {
 	const q = (options.searchQuery ?? "").trim().toLowerCase();
+	const genreNeedle = options.genre?.trim().toLowerCase() ?? "";
+	const directorNeedle = options.director?.trim().toLowerCase() ?? "";
+	const dayNeedle = options.day?.trim() ?? "";
+
 	return entries.filter((entry) => {
 		if (options.year !== undefined && options.year !== "all" && entry.year !== options.year) {
 			return false;
@@ -176,14 +199,46 @@ export function filterDiaryEntries(
 		if (options.month !== undefined && options.month !== "all" && entry.month !== options.month) {
 			return false;
 		}
+		if (dayNeedle && entry.date !== dayNeedle) {
+			return false;
+		}
 		if (options.onlyRewatches && !entry.rewatch) return false;
 		if (options.onlyCinema && !entry.inCinema) return false;
+		if (options.exactRating !== undefined && options.exactRating !== null) {
+			if (entry.rating === undefined || Math.round(entry.rating) !== options.exactRating) {
+				return false;
+			}
+		}
+		if (genreNeedle) {
+			const hasGenre = entry.item.genres.some((g) => g.trim().toLowerCase() === genreNeedle);
+			if (!hasGenre) return false;
+		}
+		if (directorNeedle) {
+			const hasDir = entry.item.directors.some(
+				(d) => d.trim().toLowerCase() === directorNeedle
+			);
+			if (!hasDir) return false;
+		}
 		if (q) {
-			const hay = `${entry.item.title} ${entry.item.originalTitle ?? ""} ${entry.item.directors.join(" ")} ${entry.note ?? ""} ${entry.cinemaFormat ?? ""} ${entry.cinemaVenue ?? ""} ${entry.date}`.toLowerCase();
+			const hay = `${entry.item.title} ${entry.item.originalTitle ?? ""} ${entry.item.directors.join(" ")} ${entry.item.genres.join(" ")} ${entry.note ?? ""} ${entry.cinemaFormat ?? ""} ${entry.cinemaVenue ?? ""} ${entry.date}`.toLowerCase();
 			if (!hay.includes(q)) return false;
 		}
 		return true;
 	});
+}
+
+export function findLatestActiveMonthForYear(
+	entries: DiaryTimelineEntry[],
+	year: number
+): number | null {
+	let bestMonth: number | null = null;
+	for (const entry of entries) {
+		if (entry.year !== year) continue;
+		if (bestMonth === null || entry.month > bestMonth) {
+			bestMonth = entry.month;
+		}
+	}
+	return bestMonth;
 }
 
 export function formatDiaryMonthLabel(
@@ -249,8 +304,47 @@ export function groupDiaryByMonth(
 	return Array.from(groups.values()).sort((a, b) => b.key.localeCompare(a.key));
 }
 
+const HALF_STAR_LABELS: ReadonlyArray<{ rating: number; stars: number; label: string }> = [
+	{ rating: 1, stars: 0.5, label: "½★" },
+	{ rating: 2, stars: 1, label: "1★" },
+	{ rating: 3, stars: 1.5, label: "1½" },
+	{ rating: 4, stars: 2, label: "2★" },
+	{ rating: 5, stars: 2.5, label: "2½" },
+	{ rating: 6, stars: 3, label: "3★" },
+	{ rating: 7, stars: 3.5, label: "3½" },
+	{ rating: 8, stars: 4, label: "4★" },
+	{ rating: 9, stars: 4.5, label: "4½" },
+	{ rating: 10, stars: 5, label: "5★" },
+];
+
+function computeLongestDateStreak(dates: Set<string>): number {
+	if (dates.size === 0) return 0;
+	const dayNumbers = Array.from(dates)
+		.map((iso) => {
+			const parts = parseIsoDateParts(iso);
+			if (!parts) return null;
+			return Math.floor(Date.UTC(parts.year, parts.month - 1, parts.day) / 86_400_000);
+		})
+		.filter((n): n is number => n !== null)
+		.sort((a, b) => a - b);
+
+	if (dayNumbers.length === 0) return 0;
+	let best = 1;
+	let cur = 1;
+	for (let i = 1; i < dayNumbers.length; i += 1) {
+		if (dayNumbers[i] === dayNumbers[i - 1] + 1) {
+			cur += 1;
+			if (cur > best) best = cur;
+		} else if (dayNumbers[i] !== dayNumbers[i - 1]) {
+			cur = 1;
+		}
+	}
+	return best;
+}
+
 export function computeDiaryStats(entries: DiaryTimelineEntry[]): DiaryStats {
 	const uniqueIds = new Set<string>();
+	const uniqueDates = new Set<string>();
 	let rewatches = 0;
 	let cinemaSessions = 0;
 	let ratingSum = 0;
@@ -264,11 +358,16 @@ export function computeDiaryStats(entries: DiaryTimelineEntry[]): DiaryStats {
 		[4, 0],
 		[5, 0],
 	]);
-	const genreCounts = new Map<string, number>();
-	const directorCounts = new Map<string, number>();
+	const halfCounts = new Map<number, number>();
+	for (let r = 1; r <= 10; r += 1) halfCounts.set(r, 0);
+
+	// Case-insensitive genre merging preserving best display casing
+	const genreCounts = new Map<string, { label: string; count: number }>();
+	const directorCounts = new Map<string, { label: string; count: number }>();
 
 	for (const e of entries) {
 		uniqueIds.add(e.item.id);
+		uniqueDates.add(e.date);
 		if (e.rewatch) rewatches += 1;
 		if (e.inCinema) cinemaSessions += 1;
 		if (e.item.runtimeMin && e.item.runtimeMin > 0) {
@@ -277,27 +376,48 @@ export function computeDiaryStats(entries: DiaryTimelineEntry[]): DiaryStats {
 		if (e.rating !== undefined) {
 			ratingSum += e.rating;
 			ratingCount += 1;
+			const rounded = Math.max(1, Math.min(10, Math.round(e.rating)));
+			halfCounts.set(rounded, (halfCounts.get(rounded) ?? 0) + 1);
 			const stars = toStars(e.rating);
 			if (stars !== undefined) {
 				const bucket = Math.max(1, Math.min(5, Math.ceil(stars)));
 				histCounts.set(bucket, (histCounts.get(bucket) ?? 0) + 1);
 			}
 		}
-		for (const g of e.item.genres) {
-			genreCounts.set(g, (genreCounts.get(g) ?? 0) + 1);
+		for (const rawGenre of e.item.genres) {
+			const clean = rawGenre.trim();
+			if (!clean) continue;
+			const key = clean.toLowerCase();
+			const existing = genreCounts.get(key);
+			if (existing) {
+				existing.count += 1;
+				if (existing.label === existing.label.toLowerCase() && clean !== clean.toLowerCase()) {
+					existing.label = clean;
+				}
+			} else {
+				genreCounts.set(key, { label: clean, count: 1 });
+			}
 		}
-		for (const d of e.item.directors) {
-			directorCounts.set(d, (directorCounts.get(d) ?? 0) + 1);
+		for (const rawDir of e.item.directors) {
+			const clean = rawDir.trim();
+			if (!clean) continue;
+			const key = clean.toLowerCase();
+			const existing = directorCounts.get(key);
+			if (existing) {
+				existing.count += 1;
+			} else {
+				directorCounts.set(key, { label: clean, count: 1 });
+			}
 		}
 	}
 
-	const topGenres = Array.from(genreCounts.entries())
-		.map(([name, count]) => ({ name, count }))
+	const topGenres = Array.from(genreCounts.values())
+		.map(({ label, count }) => ({ name: label, count }))
 		.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
 		.slice(0, 6);
 
-	const topDirectors = Array.from(directorCounts.entries())
-		.map(([name, count]) => ({ name, count }))
+	const topDirectors = Array.from(directorCounts.values())
+		.map(({ label, count }) => ({ name: label, count }))
 		.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
 		.slice(0, 5);
 
@@ -308,9 +428,14 @@ export function computeDiaryStats(entries: DiaryTimelineEntry[]): DiaryStats {
 		cinemaSessions,
 		avgRating: ratingCount > 0 ? Math.round((ratingSum / ratingCount) * 10) / 10 : null,
 		totalRuntimeMin,
+		longestStreakDays: computeLongestDateStreak(uniqueDates),
 		starHistogram: [1, 2, 3, 4, 5].map((bucket) => ({
 			bucket,
 			count: histCounts.get(bucket) ?? 0,
+		})),
+		halfStarHistogram: HALF_STAR_LABELS.map((b) => ({
+			...b,
+			count: halfCounts.get(b.rating) ?? 0,
 		})),
 		topGenres,
 		topDirectors,
@@ -363,9 +488,22 @@ export function buildDiaryHeatmap(
 		weeks.push(week);
 	}
 
+	const monthLabels: DiaryHeatmapMonthLabel[] = [];
+	const seenMonths = new Set<number>();
+	weeks.forEach((week, weekIndex) => {
+		const firstInYearOfMonth = week.find((cell) => cell.inYear && cell.date.endsWith("-01"));
+		const fallbackFirst = weekIndex === 0 ? week.find((cell) => cell.inYear) : undefined;
+		const anchor = firstInYearOfMonth ?? fallbackFirst;
+		if (anchor && !seenMonths.has(anchor.month)) {
+			seenMonths.add(anchor.month);
+			monthLabels.push({ month: anchor.month, weekIndex });
+		}
+	});
+
 	return {
 		year,
 		weeks,
+		monthLabels,
 		monthlyCounts,
 		maxMonthCount: Math.max(1, ...monthlyCounts),
 		activeDays,

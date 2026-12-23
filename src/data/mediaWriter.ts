@@ -9,6 +9,7 @@ import {
 import {
 	buildCuratedListFileName,
 	serializeCuratedListMarkdown,
+	updateCuratedListMarkdownPreservingExtras,
 	type CuratedListDraft,
 } from "./curatedLists";
 import {
@@ -313,8 +314,9 @@ export async function saveCuratedListNote(
 	if (!(abstract instanceof TFile)) {
 		throw new Error(`List note not found: ${filePath}`);
 	}
-	const markdown = serializeCuratedListMarkdown(draft);
-	await app.vault.modify(abstract, markdown);
+	await app.vault.process(abstract, (current) =>
+		updateCuratedListMarkdownPreservingExtras(current, draft)
+	);
 }
 
 export async function deleteCuratedListNote(app: App, filePath: string): Promise<void> {

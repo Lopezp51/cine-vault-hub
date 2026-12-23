@@ -10,6 +10,31 @@ import {
 
 export type CuratedListMode = "ranking" | "shelf";
 
+export type CuratedListSortMode =
+	| "rating_desc"
+	| "year_desc"
+	| "year_asc"
+	| "title_asc"
+	| "reverse";
+
+const NON_CURATED_LIST_YAML_TYPES = new Set([
+	"retrospectiva",
+	"wrapped",
+	"painel",
+	"dashboard",
+]);
+
+/**
+ * Returns false for non-list notes stored inside `Listas/` (e.g. exported Annual Wrapped reports).
+ */
+export function isCuratedListFrontmatter(frontmatter: Record<string, unknown>): boolean {
+	const rawType = typeof frontmatter.type === "string" ? frontmatter.type.trim().toLowerCase() : "";
+	if (rawType && NON_CURATED_LIST_YAML_TYPES.has(rawType)) {
+		return false;
+	}
+	return true;
+}
+
 export interface CuratedListItemEntry {
 	link: string;
 	note?: string;
@@ -212,6 +237,166 @@ export function serializeCuratedListMarkdown(draft: CuratedListDraft): string {
 	return lines.join("\n");
 }
 
+const LIST_ITEM_LINE_RE =
+	/^\s*(?:[-*+]|\d+[.)])\s+.*?\[\[([^\]|#]+)(?:#[^\]|]+)?(?:\|[^\]]+)?\]\](?:\s*(?:—|--|-|:)\s*(.+))?$/;
+
+/**
+ * Updates an existing curated list Markdown file while preserving unknown YAML frontmatter keys
+ * and any extra user prose/headings written outside the list items and description blockquote.
+ */
+export function updateCuratedListMarkdownPreservingExtras(
+	existingRaw: string,
+	draft: CuratedListDraft
+): string {
+	const { fm: frontmatterBlock, body } = splitFrontmatterAndBody(existingRaw);
+	const cleanTitle = draft.title.trim() || "Lista";
+	const cleanDesc = draft.description?.trim() ?? "";
+
+	// Preserve unknown frontmatter keys while updating canonical list metadata
+	const managedKeys = new Set([
+		"type",
+		"title",
+		"titulo",
+		"name",
+		"list_mode",
+		"mode",
+		"modo",
+		"description",
+		"descricao",
+		"subtitle",
+	]);
+	const preservedFmLines: string[] = [];
+	if (frontmatterBlock) {
+		const rawLines = frontmatterBlock
+			.replace(/^---\r?\n?/, "")
+			.replace(/\r?\n?---\s*$/, "")
+			.split(/\r?\n/);
+		let skippingMultilineManaged = false;
+		for (const line of rawLines) {
+			const topKeyMatch = /^([A-Za-z0-9_-]+)\s*:/.exec(line);
+			if (topKeyMatch) {
+				const keyLower = topKeyMatch[1].toLowerCase();
+				skippingMultilineManaged = managedKeys.has(keyLower);
+				if (!skippingMultilineManaged) {
+					preservedFmLines.push(line);
+				}
+			} else if (!skippingMultilineManaged && line.trim().length > 0) {
+				preservedFmLines.push(line);
+			}
+		}
+	}
+
+	const fmLines: string[] = [
+		"---",
+		"type: lista",
+		`title: ${escapeYamlString(cleanTitle)}`,
+		`list_mode: ${draft.mode}`,
+	];
+	if (cleanDesc) {
+		fmLines.push(`description: ${escapeYamlString(cleanDesc)}`);
+	}
+	for (const extra of preservedFmLines) {
+		fmLines.push(extra);
+	}
+	fmLines.push("---");
+
+	// Extract any extra non-list prose/headings the user may have written in the body
+	const bodyLines = body.split(/\r?\n/);
+	const extraBodyLines: string[] = [];
+	let skippedLeadingQuote = false;
+	for (const line of bodyLines) {
+		const trimmed = line.trim();
+		if (!skippedLeadingQuote && extraBodyLines.length === 0 && trimmed.startsWith(">")) {
+			skippedLeadingQuote = true;
+			continue;
+		}
+		if (LIST_ITEM_LINE_RE.test(line)) {
+			continue;
+		}
+		extraBodyLines.push(line);
+	}
+	const trimmedExtra = extraBodyLines.join("\n").trim();
+
+	const normalizedEntries: CuratedListItemEntry[] =
+		draft.entries && draft.entries.length > 0
+			? draft.entries
+			: draft.itemLinks.map((link) => ({ link }));
+
+	const renderedEntries: string[] = [];
+	normalizedEntries.forEach((entry, idx) => {
+		const clean = entry.link.trim();
+		if (!clean) return;
+		const cleanNote = entry.note?.replace(/[\r\n]+/g, " ").trim();
+		const suffix = cleanNote ? ` — ${cleanNote}` : "";
+		if (draft.mode === "ranking") {
+			renderedEntries.push(`${idx + 1}. [[${clean}]]${suffix}`);
+		} else {
+			renderedEntries.push(`- [[${clean}]]${suffix}`);
+		}
+	});
+
+	const out: string[] = [...fmLines, ""];
+	if (cleanDesc) {
+		out.push(`> ${cleanDesc}`, "");
+	}
+	if (renderedEntries.length > 0) {
+		out.push(...renderedEntries);
+	}
+	if (trimmedExtra) {
+		if (renderedEntries.length > 0) out.push("");
+		out.push(trimmedExtra);
+	}
+	out.push("");
+	return out.join("\n");
+}
+
+export function sortCuratedListEntries(
+	entries: CuratedListItemEntry[],
+	allItems: MediaItem[],
+	mode: CuratedListSortMode
+): CuratedListItemEntry[] {
+	if (entries.length <= 1) return entries;
+	if (mode === "reverse") {
+		return entries.slice().reverse();
+	}
+	const resolved = resolveCuratedListEntries(
+		{ itemLinks: entries.map((e) => e.link), entries },
+		allItems
+	);
+	const decorated = entries.map((entry, idx) => ({
+		entry,
+		item: resolved[idx]?.item,
+		idx,
+	}));
+
+	decorated.sort((a, b) => {
+		const ia = a.item;
+		const ib = b.item;
+		if (!ia && !ib) return a.idx - b.idx;
+		if (!ia) return 1;
+		if (!ib) return -1;
+
+		if (mode === "rating_desc") {
+			const rDiff = (ib.rating ?? -1) - (ia.rating ?? -1);
+			if (rDiff !== 0) return rDiff;
+			return ia.title.localeCompare(ib.title);
+		}
+		if (mode === "year_desc") {
+			const yDiff = (ib.year ?? -1) - (ia.year ?? -1);
+			if (yDiff !== 0) return yDiff;
+			return ia.title.localeCompare(ib.title);
+		}
+		if (mode === "year_asc") {
+			const yDiff = (ia.year ?? 9999) - (ib.year ?? 9999);
+			if (yDiff !== 0) return yDiff;
+			return ia.title.localeCompare(ib.title);
+		}
+		return ia.title.localeCompare(ib.title);
+	});
+
+	return decorated.map((d) => d.entry);
+}
+
 export function buildCuratedListFileName(title: string): string {
 	return sanitizeFileName(title) || "Nova Lista";
 }
@@ -263,7 +448,7 @@ export function computeCuratedListStats(resolved: ResolvedListEntry[]): CuratedL
 	let ratingSum = 0;
 	let ratingCount = 0;
 	let heroBackdropUrl: string | null | undefined;
-	const genreCounts = new Map<string, number>();
+	const genreCounts = new Map<string, { label: string; count: number }>();
 
 	for (const entry of resolved) {
 		const item = entry.item;
@@ -277,14 +462,25 @@ export function computeCuratedListStats(resolved: ResolvedListEntry[]): CuratedL
 		if (!heroBackdropUrl && item.backdropUrl) {
 			heroBackdropUrl = item.backdropUrl;
 		}
-		for (const g of item.genres) {
-			genreCounts.set(g, (genreCounts.get(g) ?? 0) + 1);
+		for (const rawGenre of item.genres) {
+			const clean = rawGenre.trim();
+			if (!clean) continue;
+			const key = clean.toLowerCase();
+			const existing = genreCounts.get(key);
+			if (existing) {
+				existing.count += 1;
+				if (existing.label === existing.label.toLowerCase() && clean !== clean.toLowerCase()) {
+					existing.label = clean;
+				}
+			} else {
+				genreCounts.set(key, { label: clean, count: 1 });
+			}
 		}
 	}
 
 	const total = resolved.length;
-	const topGenres = Array.from(genreCounts.entries())
-		.map(([name, count]) => ({ name, count }))
+	const topGenres = Array.from(genreCounts.values())
+		.map(({ label, count }) => ({ name: label, count }))
 		.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
 		.slice(0, 4);
 

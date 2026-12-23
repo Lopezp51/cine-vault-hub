@@ -371,3 +371,138 @@ test("diary heatmap, calendar month matrix, and curated list curator notes + Let
 	assert.equal(imported.entries?.[0].note, "Obra-prima");
 	assert.equal(imported.entries?.[1].link, "Dune (2021)");
 });
+
+test("diary v2 half-star histogram, streak, exact filters, heatmap month labels & curated lists safety", async () => {
+	const {
+		buildDiaryTimeline,
+		buildDiaryHeatmap,
+		computeDiaryStats,
+		filterDiaryEntries,
+		findLatestActiveMonthForYear,
+	} = await importTs("src/data/diary.ts");
+	const {
+		isCuratedListFrontmatter,
+		updateCuratedListMarkdownPreservingExtras,
+		sortCuratedListEntries,
+		computeCuratedListStats,
+		resolveCuratedListEntries,
+	} = await importTs("src/data/curatedLists.ts");
+
+	const items = [
+		makeItem({
+			filePath: "Filmes/A.md",
+			fileName: "A",
+			title: "Alpha",
+			year: 2020,
+			rating: 9,
+			genres: ["sci-fi", "Drama"],
+			directors: ["Denis Villeneuve"],
+			watchLog: [
+				{ date: "2026-03-10", rating: 9, rewatch: false, inCinema: true },
+				{ date: "2026-03-11", rating: 10, rewatch: true },
+			],
+		}),
+		makeItem({
+			filePath: "Filmes/B.md",
+			fileName: "B",
+			title: "Beta",
+			year: 2024,
+			rating: 7,
+			genres: ["Sci-Fi"],
+			directors: ["Christopher Nolan"],
+			watchLog: [{ date: "2026-03-12", rating: 7, rewatch: false }],
+		}),
+	];
+
+	const timeline = buildDiaryTimeline(items);
+	const stats = computeDiaryStats(timeline);
+	assert.equal(stats.longestStreakDays, 3);
+	assert.equal(stats.halfStarHistogram.length, 10);
+	assert.equal(stats.halfStarHistogram.find((b) => b.rating === 9)?.count, 1);
+	assert.equal(stats.halfStarHistogram.find((b) => b.rating === 10)?.count, 1);
+	assert.equal(stats.halfStarHistogram.find((b) => b.rating === 7)?.count, 1);
+	// Case-insensitive genre merging
+	assert.equal(stats.topGenres[0].name, "Sci-Fi");
+	assert.equal(stats.topGenres[0].count, 3);
+
+	assert.equal(filterDiaryEntries(timeline, { exactRating: 9 }).length, 1);
+	assert.equal(filterDiaryEntries(timeline, { genre: "SCI-FI" }).length, 3);
+	assert.equal(filterDiaryEntries(timeline, { director: "christopher nolan" }).length, 1);
+	assert.equal(filterDiaryEntries(timeline, { day: "2026-03-11" }).length, 1);
+	assert.equal(findLatestActiveMonthForYear(timeline, 2026), 3);
+	assert.equal(findLatestActiveMonthForYear(timeline, 2025), null);
+
+	const heatmap = buildDiaryHeatmap(timeline, 2026);
+	assert.equal(heatmap.monthLabels.length, 12);
+	assert.equal(heatmap.monthLabels[0].month, 1);
+
+	// Curated list frontmatter filter excludes exported Wrapped notes
+	assert.equal(isCuratedListFrontmatter({ type: "lista" }), true);
+	assert.equal(isCuratedListFrontmatter({}), true);
+	assert.equal(isCuratedListFrontmatter({ type: "retrospectiva" }), false);
+	assert.equal(isCuratedListFrontmatter({ type: "wrapped" }), false);
+
+	// Preserving unknown YAML keys & extra Markdown sections on save
+	const existingRaw = [
+		"---",
+		"type: lista",
+		'title: "Old Title"',
+		"list_mode: shelf",
+		"tags:",
+		"  - cinema",
+		"custom_curator: Pedro",
+		"---",
+		"",
+		"> Old desc",
+		"",
+		"- [[A]]",
+		"",
+		"## Notas Pessoais",
+		"Manter esta seção intacta.",
+		"",
+	].join("\n");
+
+	const updatedMd = updateCuratedListMarkdownPreservingExtras(existingRaw, {
+		title: "New Title",
+		description: "New desc",
+		mode: "ranking",
+		itemLinks: ["B", "A"],
+		entries: [
+			{ link: "B", note: "Ótimo" },
+			{ link: "A" },
+		],
+	});
+	assert.ok(updatedMd.includes('title: "New Title"'));
+	assert.ok(updatedMd.includes("list_mode: ranking"));
+	assert.ok(updatedMd.includes("custom_curator: Pedro"));
+	assert.ok(updatedMd.includes("  - cinema"));
+	assert.ok(updatedMd.includes("1. [[B]] — Ótimo"));
+	assert.ok(updatedMd.includes("2. [[A]]"));
+	assert.ok(updatedMd.includes("## Notas Pessoais"));
+	assert.ok(updatedMd.includes("Manter esta seção intacta."));
+
+	// Sorting helper
+	const entries = [{ link: "B" }, { link: "A" }, { link: "Missing" }];
+	const byRating = sortCuratedListEntries(entries, items, "rating_desc");
+	assert.deepEqual(
+		byRating.map((e) => e.link),
+		["A", "B", "Missing"]
+	);
+	const byYearDesc = sortCuratedListEntries(entries, items, "year_desc");
+	assert.deepEqual(
+		byYearDesc.map((e) => e.link),
+		["B", "A", "Missing"]
+	);
+	const reversed = sortCuratedListEntries(entries, items, "reverse");
+	assert.deepEqual(
+		reversed.map((e) => e.link),
+		["Missing", "A", "B"]
+	);
+
+	// Case-insensitive genre merging in list stats
+	const listStats = computeCuratedListStats(
+		resolveCuratedListEntries({ itemLinks: ["A", "B"] }, items)
+	);
+	assert.equal(listStats.topGenres[0].name, "Sci-Fi");
+	assert.equal(listStats.topGenres[0].count, 2);
+});
