@@ -73,7 +73,7 @@ export type RatingDisplayMode = "stars" | "ten" | "both";
 
 export type ViewMode = "poster" | "wide" | "compact";
 
-export type HubTab = "showcase" | "library" | "diary" | "lists" | "analytics";
+export type HubTab = "showcase" | "library" | "diary" | "lists" | "analytics" | "connections";
 
 export type MediaSortKey =
 	| "recent"
