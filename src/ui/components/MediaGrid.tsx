@@ -15,6 +15,7 @@ const BATCH_INCREMENT = 84;
 
 export interface MediaGridProps {
 	items: MediaItem[];
+	childCountByParentId?: Map<string, number>;
 	viewMode: ViewMode;
 	sizingMode: CardGridSizingMode;
 	cardWidthPx: number;
@@ -29,6 +30,7 @@ export interface MediaGridProps {
 
 const MediaGridInner: React.FC<MediaGridProps> = ({
 	items,
+	childCountByParentId,
 	viewMode,
 	sizingMode,
 	cardWidthPx,
@@ -112,6 +114,7 @@ const MediaGridInner: React.FC<MediaGridProps> = ({
 					<MediaCard
 						key={item.id}
 						item={item}
+						childCount={childCountByParentId?.get(item.id) ?? 0}
 						viewMode={viewMode}
 						ratingDisplayMode={ratingDisplayMode}
 						badges={badges}

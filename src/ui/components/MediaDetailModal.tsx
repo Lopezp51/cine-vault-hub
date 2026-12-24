@@ -3,10 +3,12 @@ import { App, Notice } from "obsidian";
 import {
 	CINEMA_FORMATS,
 	CONCRETE_MEDIA_TYPES,
+	MEDIA_ENTRY_TYPES,
 	MEDIA_FORMATS,
 	WATCH_STATUSES,
 	isEpisodicType,
 	type CineVaultSettings,
+	type ConcreteMediaEntryType,
 	type ConcreteMediaType,
 	type MediaEditableFields,
 	type MediaFormat,
@@ -17,7 +19,13 @@ import { mediaItemToEditable } from "../../data/normalize";
 import { resolveCategoryTheme, CATEGORY_THEME_PALETTES } from "../../data/categoryTheme";
 import { computeMediaProgressPercent } from "../../data/showcase";
 import { getLocalTodayIso } from "../../data/mediaNotebook";
-import { buildEpisodeDeltaPatch } from "../../data/seriesTracker";
+import {
+	buildEpisodeDeltaPatch,
+	formatParentMediaWikilink,
+	getChildrenForParent,
+	isChildEntry,
+	resolveParentMedia,
+} from "../../data/seriesTracker";
 import {
 	addItemToListEntries,
 	isItemInListLinks,
@@ -188,6 +196,7 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 	const [showListPicker, setShowListPicker] = useState(false);
 	const [artworkPickerTab, setArtworkPickerTab] = useState<TmdbImageKind | null>(null);
 	const [backdropFailed, setBackdropFailed] = useState(false);
+	const [parentQuery, setParentQuery] = useState("");
 
 	useEffect(() => {
 		setDraft(mediaItemToEditable(item));
@@ -207,6 +216,7 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 		setShowListPicker(false);
 		setArtworkPickerTab(null);
 		setBackdropFailed(false);
+		setParentQuery("");
 		setTmdbCandidates([]);
 		setTmdbError(null);
 	}, [item.id]);
@@ -270,6 +280,69 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 			)
 			.sort((a, b) => (a.year ?? 9999) - (b.year ?? 9999));
 	}, [allItems, item.franchise, item.id]);
+
+	const activeParentRef = isEditing ? draft.parentMedia : item.parentMedia;
+	const activeEntryType = isEditing ? draft.entryType : item.entryType;
+	const activeSeasonNumber = isEditing ? draft.seasonNumber : item.seasonNumber;
+	const isChild = isChildEntry({ entryType: activeEntryType, parentMedia: activeParentRef });
+
+	const resolvedParent = useMemo(
+		() =>
+			resolveParentMedia(
+				{ parentMedia: activeParentRef, filePath: item.filePath },
+				allItems
+			),
+		[activeParentRef, item.filePath, allItems]
+	);
+
+	const linkedChildren = useMemo(
+		() => getChildrenForParent(item, allItems),
+		[item, allItems]
+	);
+
+	const watchedChildrenCount = useMemo(
+		() =>
+			linkedChildren.filter(
+				(child) => child.status === "Assistido" || child.status === "Em Dia"
+			).length,
+		[linkedChildren]
+	);
+
+	const parentCandidates = useMemo(() => {
+		const q = parentQuery
+			.normalize("NFD")
+			.replace(/[\u0300-\u036f]/g, "")
+			.toLowerCase()
+			.trim();
+		if (!q) return [];
+		return allItems
+			.filter((candidate) => {
+				if (candidate.filePath === item.filePath) return false;
+				if (isChildEntry(candidate)) return false;
+				const hay = `${candidate.title} ${candidate.originalTitle ?? ""} ${candidate.fileName}`
+					.normalize("NFD")
+					.replace(/[\u0300-\u036f]/g, "")
+					.toLowerCase();
+				return hay.includes(q);
+			})
+			.slice(0, 8);
+	}, [parentQuery, allItems, item.filePath]);
+
+	const formatChildEntryBadge = (
+		entryType: ConcreteMediaEntryType | undefined,
+		seasonNumber: number | undefined
+	): string => {
+		if (entryType === "season" && seasonNumber !== undefined && seasonNumber > 0) {
+			return `S${seasonNumber}`;
+		}
+		if (entryType) {
+			return t(`hierarchy.entryType.${entryType}`);
+		}
+		if (seasonNumber !== undefined && seasonNumber > 0) {
+			return `S${seasonNumber}`;
+		}
+		return t("hierarchy.entryType.season");
+	};
 
 	const episodic = isEpisodicType(activeType);
 	const progressPct = episodic ? computeMediaProgressPercent(item) : null;
@@ -924,6 +997,37 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 							<section className="cvh-editorial-header">
 								{!isEditing ? (
 									<>
+										{isChild && (
+											<div className="cvh-parent-link-bar">
+												<span className="cvh-pill cvh-pill-child-entry">
+													<LayersIcon size={11} />
+													<span>
+														{formatChildEntryBadge(
+															activeEntryType,
+															activeSeasonNumber
+														)}
+													</span>
+												</span>
+												{resolvedParent ? (
+													<button
+														type="button"
+														className="cvh-parent-jump-btn"
+														onClick={() => onSelectItem(resolvedParent)}
+													>
+														<span>
+															← {t("hierarchy.partOf")}:{" "}
+															<strong>{resolvedParent.title}</strong>
+														</span>
+													</button>
+												) : item.parentMedia ? (
+													<span className="cvh-muted">
+														{t("hierarchy.partOf")}:{" "}
+														{item.parentMedia.replace(/^\[\[|\]\]$/g, "")}
+													</span>
+												) : null}
+											</div>
+										)}
+
 										<div className="cvh-editorial-title-line">
 											<h2 className="cvh-editorial-h2">{item.title}</h2>
 											{item.year && (
@@ -1575,6 +1679,245 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 									</section>
 							)}
 
+							{/* Linked Child Seasons / OVAs / Specials / Tie-in Movies (View mode) */}
+							{!isEditing && linkedChildren.length > 0 && (
+								<section className="cvh-panel-box cvh-children-section">
+									<div className="cvh-panel-head-row">
+										<span className="cvh-panel-kicker">
+											<LayersIcon size={12} />{" "}
+											{t("hierarchy.seasonsAndExtras")} (
+											{linkedChildren.length})
+										</span>
+										<span className="cvh-muted">
+											{t("hierarchy.progressSummary", {
+												watched: watchedChildrenCount,
+												total: linkedChildren.length,
+											})}
+										</span>
+									</div>
+
+									<div className="cvh-progress-track">
+										<div
+											className="cvh-progress-fill"
+											style={{
+												width: `${Math.round((watchedChildrenCount / linkedChildren.length) * 100)}%`,
+											}}
+										/>
+									</div>
+
+									<div className="cvh-children-list">
+										{linkedChildren.map((child) => {
+											const childSlug = getStatusSlug(child.status);
+											const childBadge = formatChildEntryBadge(
+												child.entryType,
+												child.seasonNumber
+											);
+											const epLabel = child.episodesTotal
+												? `${child.episodesWatched ?? 0}/${child.episodesTotal} ep`
+												: child.episodesWatched
+													? `${child.episodesWatched} ep`
+													: null;
+											return (
+												<button
+													key={child.id}
+													type="button"
+													className="cvh-child-row-btn"
+													onClick={() => onSelectItem(child)}
+												>
+													<div className="cvh-child-thumb">
+														{child.posterUrl ? (
+															<img
+																src={child.posterUrl}
+																alt={child.title}
+																loading="lazy"
+															/>
+														) : (
+															<MediaTypeIcon
+																type={child.type}
+																size={14}
+															/>
+														)}
+													</div>
+													<div className="cvh-child-main">
+														<div className="cvh-child-title-row">
+															<span className="cvh-pill cvh-pill-child-entry">
+																{childBadge}
+															</span>
+															<span className="cvh-child-title">
+																{child.title}
+															</span>
+															{child.favorite && (
+																<HeartIcon filled size={12} />
+															)}
+														</div>
+														<div className="cvh-child-sub">
+															{child.year && (
+																<span>{child.year}</span>
+															)}
+															{epLabel && <span>{epLabel}</span>}
+															{child.lastWatched && (
+																<span>
+																	{formatIsoDate(
+																		child.lastWatched,
+																		locale
+																	)}
+																</span>
+															)}
+														</div>
+													</div>
+													<div className="cvh-child-right">
+														<span
+															className={`cvh-status-pill is-${childSlug}`}
+														>
+															<StatusIcon
+																status={child.status}
+																size={10}
+															/>
+															{statusLabel(child.status)}
+														</span>
+														{child.rating !== undefined && (
+															<RatingBadge
+																rating={child.rating}
+																mode={settings.ratingDisplayMode}
+																compact
+															/>
+														)}
+													</div>
+												</button>
+											);
+										})}
+									</div>
+								</section>
+							)}
+
+							{/* Hierarchy Editor (Edit mode) */}
+							{isEditing && (
+								<section className="cvh-panel-box">
+									<span className="cvh-panel-kicker">
+										<LayersIcon size={12} /> {t("hierarchy.sectionTitle")}
+									</span>
+									<div className="cvh-form-grid">
+										<label className="cvh-field">
+											<span>{t("hierarchy.entryTypeLabel")}</span>
+											<select
+												className="dropdown"
+												value={draft.entryType ?? ""}
+												onChange={(e) =>
+													updateField(
+														"entryType",
+														(e.target.value || undefined) as
+															| ConcreteMediaEntryType
+															| undefined
+													)
+												}
+											>
+												{MEDIA_ENTRY_TYPES.map((et) => (
+													<option key={et || "main"} value={et}>
+														{et
+															? t(`hierarchy.entryType.${et}`)
+															: t("hierarchy.entryType.main")}
+													</option>
+												))}
+											</select>
+										</label>
+										<label className="cvh-field">
+											<span>{t("hierarchy.seasonNumberLabel")}</span>
+											<input
+												type="number"
+												min={0}
+												value={draft.seasonNumber ?? ""}
+												onChange={(e) =>
+													updateField(
+														"seasonNumber",
+														parseOptionalNumber(e.target.value)
+													)
+												}
+												className="cvh-input"
+											/>
+										</label>
+										<div className="cvh-field cvh-field-span2">
+											<span>{t("hierarchy.parentMediaLabel")}</span>
+											{draft.parentMedia ? (
+												<div className="cvh-parent-selected-row">
+													<div className="cvh-parent-selected-info">
+														<strong>
+															{resolvedParent
+																? resolvedParent.title
+																: draft.parentMedia.replace(
+																		/^\[\[|\]\]$/g,
+																		""
+																	)}
+														</strong>
+														<span className="cvh-muted">
+															{resolvedParent
+																? draft.parentMedia
+																: t("hierarchy.parentNotFound")}
+														</span>
+													</div>
+													<button
+														type="button"
+														className="cvh-btn-secondary cvh-btn-xs"
+														onClick={() => {
+															updateField("parentMedia", undefined);
+															setParentQuery("");
+														}}
+													>
+														<CloseIcon size={12} />
+														<span>{t("hierarchy.unlink")}</span>
+													</button>
+												</div>
+											) : (
+												<div className="cvh-parent-picker">
+													<input
+														type="text"
+														value={parentQuery}
+														placeholder={t(
+															"hierarchy.parentSearchPlaceholder"
+														)}
+														onChange={(e) =>
+															setParentQuery(e.target.value)
+														}
+														className="cvh-input"
+													/>
+													{parentCandidates.length > 0 && (
+														<div className="cvh-parent-suggestions">
+															{parentCandidates.map((cand) => (
+																<button
+																	key={cand.id}
+																	type="button"
+																	className="cvh-parent-suggestion-btn"
+																	onClick={() => {
+																		const link =
+																			formatParentMediaWikilink(
+																				cand
+																			);
+																		setDraft((prev) => ({
+																			...prev,
+																			parentMedia: link,
+																			entryType:
+																				prev.entryType ??
+																				"season",
+																		}));
+																		setParentQuery("");
+																	}}
+																>
+																	<span>{cand.title}</span>
+																	{cand.year && (
+																		<span className="cvh-muted">
+																			({cand.year})
+																		</span>
+																	)}
+																</button>
+															))}
+														</div>
+													)}
+												</div>
+											)}
+										</div>
+									</div>
+								</section>
+							)}
+
 							{/* Physical Media & Spending (conditional in View mode) */}
 							{(isEditing || hasPhysicalSection) && (
 								<section className="cvh-panel-box">
@@ -1882,7 +2225,11 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 										{t("detail.sourcesAndLinks")}
 									</span>
 									{!isEditing ? (
-										item.letterboxdUri || item.tmdbId || item.imdbId ? (
+										item.letterboxdUri ||
+										item.tmdbId ||
+										item.imdbId ||
+										item.malId ||
+										item.anilistId ? (
 											<div className="cvh-links-stack">
 												{item.letterboxdUri && (
 													<a
@@ -1914,6 +2261,28 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 														className="cvh-source-link"
 													>
 														<span>IMDb · {item.imdbId}</span>
+														<ExternalLinkIcon size={12} />
+													</a>
+												)}
+												{item.malId && (
+													<a
+														href={`https://myanimelist.net/anime/${item.malId}`}
+														target="_blank"
+														rel="noopener noreferrer"
+														className="cvh-source-link"
+													>
+														<span>MyAnimeList · {item.malId}</span>
+														<ExternalLinkIcon size={12} />
+													</a>
+												)}
+												{item.anilistId && (
+													<a
+														href={`https://anilist.co/anime/${item.anilistId}`}
+														target="_blank"
+														rel="noopener noreferrer"
+														className="cvh-source-link"
+													>
+														<span>AniList · {item.anilistId}</span>
 														<ExternalLinkIcon size={12} />
 													</a>
 												)}

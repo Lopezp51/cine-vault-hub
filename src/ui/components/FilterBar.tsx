@@ -17,12 +17,17 @@ import {
 	type MediaFilterState,
 } from "../../data/filterAndSort";
 import { formatRating } from "../../data/rating";
-import { extractAvailableFranchises } from "../../data/seriesTracker";
+import {
+	extractAvailableFranchises,
+	isChildEntry,
+	matchesChildVisibility,
+} from "../../data/seriesTracker";
 import { useI18n } from "../../i18n/react";
 import {
 	CloseIcon,
 	DiscIcon,
 	HeartIcon,
+	LayersIcon,
 	MediaTypeIcon,
 	SearchIcon,
 	TicketIcon,
@@ -35,6 +40,7 @@ export interface FilterBarProps {
 	allItems: MediaItem[];
 	filteredCount: number;
 	filters: MediaFilterState;
+	hideChildrenFromLibrary: boolean;
 	viewMode: ViewMode;
 	ratingDisplayMode: RatingDisplayMode;
 	onChangeFilters: (next: MediaFilterState) => void;
@@ -46,6 +52,7 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 	allItems,
 	filteredCount,
 	filters,
+	hideChildrenFromLibrary,
 	viewMode,
 	ratingDisplayMode,
 	onChangeFilters,
@@ -56,15 +63,31 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 	const [showEmptyTypes, setShowEmptyTypes] = useState(false);
 	const [showAllSources, setShowAllSources] = useState(false);
 
-	const level1 = useMemo(() => buildDockLevel1(allItems), [allItems]);
-	const level2 = useMemo(
-		() => buildDockLevel2(allItems, filters.type),
-		[allItems, filters.type]
-	);
-	const genres = useMemo(() => extractAvailableGenres(allItems), [allItems]);
-	const franchises = useMemo(
-		() => extractAvailableFranchises(allItems).filter((f) => f.count >= 2),
+	const totalChildCount = useMemo(
+		() => allItems.filter((item) => isChildEntry(item)).length,
 		[allItems]
+	);
+	const visibleBaseItems = useMemo(
+		() =>
+			allItems.filter((item) =>
+				matchesChildVisibility(item, filters.childFilter, hideChildrenFromLibrary)
+			),
+		[allItems, filters.childFilter, hideChildrenFromLibrary]
+	);
+
+	const level1 = useMemo(() => buildDockLevel1(visibleBaseItems), [visibleBaseItems]);
+	const level2 = useMemo(
+		() => buildDockLevel2(visibleBaseItems, filters.type),
+		[visibleBaseItems, filters.type]
+	);
+	const genres = useMemo(() => extractAvailableGenres(visibleBaseItems), [visibleBaseItems]);
+	const franchises = useMemo(
+		() =>
+			extractAvailableFranchises(
+				allItems,
+				hideChildrenFromLibrary && (filters.childFilter ?? "default") === "default"
+			).filter((f) => f.count >= 2),
+		[allItems, hideChildrenFromLibrary, filters.childFilter]
 	);
 	const active = hasActiveFilters(filters);
 
@@ -352,6 +375,38 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 						<TicketIcon size={13} />
 						<span>{t("filters.cinemaOnly")}</span>
 					</button>
+
+					{totalChildCount > 0 && hideChildrenFromLibrary && (
+						<button
+							type="button"
+							className={`cvh-toggle-chip ${filters.childFilter === "include" ? "is-active" : ""}`}
+							onClick={() =>
+								update(
+									"childFilter",
+									filters.childFilter === "include" ? "default" : "include"
+								)
+							}
+						>
+							<LayersIcon size={13} />
+							<span>{t("hierarchy.includeChildren")}</span>
+						</button>
+					)}
+
+					{totalChildCount > 0 && (
+						<button
+							type="button"
+							className={`cvh-toggle-chip ${filters.childFilter === "only" ? "is-active" : ""}`}
+							onClick={() =>
+								update(
+									"childFilter",
+									filters.childFilter === "only" ? "default" : "only"
+								)
+							}
+						>
+							<LayersIcon size={13} />
+							<span>{t("hierarchy.onlyChildren")}</span>
+						</button>
+					)}
 				</div>
 
 				<div className="cvh-controls-right">
@@ -359,9 +414,9 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 						{active
 							? t("toolbar.filteredItems", {
 									shown: filteredCount,
-									total: allItems.length,
+									total: visibleBaseItems.length,
 								})
-							: t("toolbar.totalItems", { count: allItems.length })}
+							: t("toolbar.totalItems", { count: visibleBaseItems.length })}
 					</span>
 
 					<select
@@ -544,6 +599,18 @@ export const FilterBar: React.FC<FilterBarProps> = ({
 								onClick={() => update("onlyOwnedUnwatched", false)}
 							>
 								{t("filters.ownedUnwatchedChip")} ×
+							</button>
+						)}
+						{filters.childFilter && filters.childFilter !== "default" && (
+							<button
+								type="button"
+								className="cvh-filter-chip-dismiss"
+								onClick={() => update("childFilter", "default")}
+							>
+								{filters.childFilter === "only"
+									? t("hierarchy.onlyChildren")
+									: t("hierarchy.includeChildren")}{" "}
+								×
 							</button>
 						)}
 					</div>
