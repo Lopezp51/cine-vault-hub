@@ -506,3 +506,158 @@ test("diary v2 half-star histogram, streak, exact filters, heatmap month labels 
 	assert.equal(listStats.topGenres[0].name, "Sci-Fi");
 	assert.equal(listStats.topGenres[0].count, 2);
 });
+
+test("parent-child hierarchy links seasons/OVAs to parent series and filters visibility", async () => {
+	const {
+		isChildEntry,
+		normalizeMediaLinkKey,
+		formatParentMediaWikilink,
+		resolveParentMedia,
+		getChildrenForParent,
+		buildChildCountMap,
+		matchesChildVisibility,
+		computeFranchiseSummary,
+	} = await importTs("src/data/seriesTracker.ts");
+	const { filterAndSortMedia, DEFAULT_FILTER_STATE } = await importTs("src/data/filterAndSort.ts");
+	const { normalizeMediaItem, buildCanonicalFrontmatterPatch } = await importTs("src/data/normalize.ts");
+
+	const parent = makeItem({
+		id: "Animes/Attack on Titan (2013).md",
+		filePath: "Animes/Attack on Titan (2013).md",
+		fileName: "Attack on Titan (2013)",
+		type: "anime",
+		title: "Attack on Titan",
+		year: 2013,
+		franchise: "Attack on Titan",
+		status: "Assistido",
+		rating: 9,
+	});
+	const s2 = makeItem({
+		id: "Animes/Temporadas/Attack on Titan Season 2 (2017).md",
+		filePath: "Animes/Temporadas/Attack on Titan Season 2 (2017).md",
+		fileName: "Attack on Titan Season 2 (2017)",
+		type: "anime",
+		title: "Attack on Titan Season 2",
+		year: 2017,
+		franchise: "Attack on Titan",
+		entryType: "season",
+		seasonNumber: 2,
+		parentMedia: "[[Attack on Titan (2013)]]",
+		status: "Assistido",
+		rating: 8,
+	});
+	const ova = makeItem({
+		id: "Animes/Temporadas/Attack on Titan OVA (2013).md",
+		filePath: "Animes/Temporadas/Attack on Titan OVA (2013).md",
+		fileName: "Attack on Titan OVA (2013)",
+		type: "anime",
+		title: "Attack on Titan OVA",
+		year: 2013,
+		franchise: "Attack on Titan",
+		entryType: "ova",
+		seasonNumber: 0,
+		parentMedia: "[[Attack on Titan (2013)]]",
+		status: "Watchlist",
+	});
+	const s1 = makeItem({
+		id: "Animes/Temporadas/Attack on Titan Season 1 (2013).md",
+		filePath: "Animes/Temporadas/Attack on Titan Season 1 (2013).md",
+		fileName: "Attack on Titan Season 1 (2013)",
+		type: "anime",
+		title: "Attack on Titan Season 1",
+		year: 2013,
+		franchise: "Attack on Titan",
+		entryType: "season",
+		seasonNumber: 1,
+		parentMedia: "[[Attack on Titan (2013)]]",
+		status: "Assistido",
+		rating: 9,
+	});
+
+	const all = [parent, s2, ova, s1];
+
+	assert.equal(isChildEntry(parent), false);
+	assert.equal(isChildEntry(s2), true);
+	assert.equal(normalizeMediaLinkKey("[[Animes/Attack on Titan (2013).md|AoT]]"), "attack on titan (2013)");
+	assert.equal(formatParentMediaWikilink(parent), "[[Attack on Titan (2013)]]");
+	assert.equal(resolveParentMedia(s2, all)?.id, parent.id);
+
+	const children = getChildrenForParent(parent, all);
+	assert.deepEqual(children.map((c) => c.title), [
+		"Attack on Titan Season 1",
+		"Attack on Titan Season 2",
+		"Attack on Titan OVA",
+	]);
+
+	const counts = buildChildCountMap(all);
+	assert.equal(counts.get(parent.id), 3);
+
+	assert.equal(matchesChildVisibility(s2, "default", true), false);
+	assert.equal(matchesChildVisibility(s2, "include", true), true);
+	assert.equal(matchesChildVisibility(parent, "only", true), false);
+	assert.equal(matchesChildVisibility(s2, "only", true), true);
+
+	const hiddenRes = filterAndSortMedia(all, DEFAULT_FILTER_STATE, { hideChildrenFromLibrary: true });
+	assert.equal(hiddenRes.length, 1);
+	assert.equal(hiddenRes[0].id, parent.id);
+
+	const onlyChildrenRes = filterAndSortMedia(
+		all,
+		{ ...DEFAULT_FILTER_STATE, childFilter: "only" },
+		{ hideChildrenFromLibrary: true }
+	);
+	assert.equal(onlyChildrenRes.length, 3);
+
+	const fran = computeFranchiseSummary(all, "Attack on Titan", true);
+	assert.equal(fran?.total, 1);
+	assert.equal(fran?.childCount, 3);
+
+	// Frontmatter normalization round-trip for hierarchy + anime IDs
+	const normalized = normalizeMediaItem(
+		{
+			type: "anime",
+			title: "Attack on Titan Season 2",
+			entry_type: "season",
+			parent_media: "[[Attack on Titan (2013)]]",
+			season_number: 2,
+			mal_id: 25777,
+			kitsu_id: 8671,
+			anilist_id: 20958,
+		},
+		"Animes/Temporadas/Attack on Titan Season 2 (2017).md",
+		"Attack on Titan Season 2 (2017)"
+	);
+	assert.equal(normalized.entryType, "season");
+	assert.equal(normalized.parentMedia, "[[Attack on Titan (2013)]]");
+	assert.equal(normalized.seasonNumber, 2);
+	assert.equal(normalized.malId, 25777);
+	assert.equal(normalized.kitsuId, 8671);
+	assert.equal(normalized.anilistId, 20958);
+
+	const fm = buildCanonicalFrontmatterPatch({
+		type: "anime",
+		title: "Attack on Titan Season 2",
+		status: "Assistido",
+		favorite: false,
+		genres: [],
+		directors: [],
+		cast: [],
+		watchCount: 1,
+		owned: false,
+		streamingServices: [],
+		tags: [],
+		notebookEnabled: false,
+		entryType: "season",
+		parentMedia: "[[Attack on Titan (2013)]]",
+		seasonNumber: 2,
+		malId: 25777,
+		kitsuId: 8671,
+		anilistId: 20958,
+	});
+	assert.equal(fm.entry_type, "season");
+	assert.equal(fm.parent_media, "[[Attack on Titan (2013)]]");
+	assert.equal(fm.season_number, 2);
+	assert.equal(fm.mal_id, 25777);
+	assert.equal(fm.kitsu_id, 8671);
+	assert.equal(fm.anilist_id, 20958);
+});
