@@ -1,6 +1,6 @@
-import { App, normalizePath, requestUrl } from "obsidian";
+import { App, TFile, normalizePath, requestUrl } from "obsidian";
 import type { CineVaultSettings } from "../types/media";
-import { buildTmdbImageUrl } from "./tmdbNormalize";
+import { buildTmdbImageUrl, type TmdbImageKind } from "./tmdbNormalize";
 
 export interface DownloadedArtworkPaths {
 	poster?: string;
@@ -75,12 +75,57 @@ export async function downloadTmdbImageToVault(
 		method: "GET",
 		throw: false,
 	});
-	if (response.status < 200 || response.status >= 300 || !response.arrayBuffer) {
+	if (
+		response.status < 200 ||
+		response.status >= 300 ||
+		!response.arrayBuffer ||
+		response.arrayBuffer.byteLength < 256
+	) {
 		return undefined;
 	}
 
-	await app.vault.adapter.writeBinary(targetPath, response.arrayBuffer);
+	const existingFile = app.vault.getAbstractFileByPath(targetPath);
+	if (existingFile instanceof TFile) {
+		await app.vault.modifyBinary(existingFile, response.arrayBuffer);
+	} else {
+		try {
+			await app.vault.createBinary(targetPath, response.arrayBuffer);
+		} catch {
+			await app.vault.adapter.writeBinary(targetPath, response.arrayBuffer);
+		}
+	}
 	return targetPath;
+}
+
+/**
+ * Safely replaces a single poster or backdrop from a user-selected TMDB image path.
+ * Downloads and verifies the new binary before overwriting the local vault asset.
+ * Returns undefined on failure so callers never wipe an existing artwork field.
+ */
+export async function replaceMediaArtworkFromTmdb(
+	app: App,
+	params: {
+		title: string;
+		tmdbId?: number;
+		imagePath: string;
+		kind: TmdbImageKind;
+	},
+	settings: CineVaultSettings
+): Promise<string | undefined> {
+	const size = params.kind === "poster" ? "w500" : "w1280";
+	if (!settings.downloadAssetsLocally) {
+		return buildTmdbImageUrl(params.imagePath, size);
+	}
+
+	return downloadTmdbImageToVault(
+		app,
+		params.imagePath,
+		params.kind,
+		params.title,
+		params.tmdbId,
+		settings.assetsFolder,
+		true
+	);
 }
 
 /**
