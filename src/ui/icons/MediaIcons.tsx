@@ -452,3 +452,11 @@ export const DownloadIcon: React.FC<IconProps> = ({ size = 14, className }) => (
 		<line x1="12" y1="15" x2="12" y2="3" />
 	</svg>
 );
+
+export const ImageIcon: React.FC<IconProps> = ({ size = 14, className }) => (
+	<svg {...baseSvgProps(size, className)}>
+		<rect x="3" y="4" width="18" height="16" rx="2" />
+		<circle cx="8.5" cy="9.5" r="1.5" />
+		<polyline points="21 15 16 10 5 20" />
+	</svg>
+);

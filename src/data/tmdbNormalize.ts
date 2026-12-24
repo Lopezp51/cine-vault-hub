@@ -48,6 +48,35 @@ export interface MergeTmdbOptions {
 	keepExistingType?: boolean;
 }
 
+export type TmdbImageKind = "poster" | "backdrop";
+export type TmdbImageLangFilter = "all" | "textless" | "pt" | "en" | "other";
+export type TmdbImageSort = "recommended" | "resolution";
+
+export interface TmdbImageAsset {
+	filePath: string;
+	iso6391: string | null;
+	width: number;
+	height: number;
+	aspectRatio: number;
+	voteAverage: number;
+	voteCount: number;
+}
+
+export interface TmdbImagesResponse {
+	tmdbId: number;
+	mediaKind: TmdbMediaKind;
+	posters: TmdbImageAsset[];
+	backdrops: TmdbImageAsset[];
+}
+
+export interface TmdbImageLangCounts {
+	all: number;
+	textless: number;
+	pt: number;
+	en: number;
+	other: number;
+}
+
 const TMDB_IMAGE_BASE = "https://image.tmdb.org/t/p";
 
 export function detectTmdbAuthMode(rawKey: string): TmdbAuthMode {
@@ -538,4 +567,135 @@ export function mergeTmdbIntoEditable(
 				? backdropValue ?? existing.backdrop
 				: existing.backdrop,
 	};
+}
+
+function normalizeImageList(rawList: unknown): TmdbImageAsset[] {
+	if (!Array.isArray(rawList)) return [];
+	const seen = new Set<string>();
+	const assets: TmdbImageAsset[] = [];
+
+	for (const entry of rawList) {
+		if (!entry || typeof entry !== "object") continue;
+		const rec = entry as Record<string, unknown>;
+		const filePath = asString(rec.file_path);
+		if (!filePath || !filePath.startsWith("/")) continue;
+		if (seen.has(filePath)) continue;
+		seen.add(filePath);
+
+		const rawIso = asString(rec.iso_639_1)?.toLowerCase() ?? null;
+		const iso6391 = rawIso && rawIso !== "xx" && rawIso !== "zxx" ? rawIso : null;
+		const width = Math.max(0, Math.round(asNumber(rec.width) ?? 0));
+		const height = Math.max(0, Math.round(asNumber(rec.height) ?? 0));
+		const rawAspect = asNumber(rec.aspect_ratio);
+		const aspectRatio =
+			rawAspect && rawAspect > 0
+				? rawAspect
+				: width > 0 && height > 0
+					? width / height
+					: 0;
+		const voteAverage = asNumber(rec.vote_average) ?? 0;
+		const voteCount = Math.max(0, Math.round(asNumber(rec.vote_count) ?? 0));
+
+		assets.push({
+			filePath,
+			iso6391,
+			width,
+			height,
+			aspectRatio,
+			voteAverage,
+			voteCount,
+		});
+	}
+
+	return assets;
+}
+
+export function normalizeTmdbImages(
+	tmdbId: number,
+	mediaKind: TmdbMediaKind,
+	raw: Record<string, unknown>
+): TmdbImagesResponse {
+	return {
+		tmdbId,
+		mediaKind,
+		posters: normalizeImageList(raw.posters),
+		backdrops: normalizeImageList(raw.backdrops),
+	};
+}
+
+export function summarizeTmdbImageLangs(images: TmdbImageAsset[]): TmdbImageLangCounts {
+	const counts: TmdbImageLangCounts = {
+		all: images.length,
+		textless: 0,
+		pt: 0,
+		en: 0,
+		other: 0,
+	};
+	for (const img of images) {
+		if (img.iso6391 === null) counts.textless += 1;
+		else if (img.iso6391 === "pt") counts.pt += 1;
+		else if (img.iso6391 === "en") counts.en += 1;
+		else counts.other += 1;
+	}
+	return counts;
+}
+
+export function filterAndSortTmdbImages(
+	images: TmdbImageAsset[],
+	options: {
+		kind: TmdbImageKind;
+		langFilter: TmdbImageLangFilter;
+		preferredLang?: string;
+		sortBy?: TmdbImageSort;
+	}
+): TmdbImageAsset[] {
+	const { kind, langFilter, sortBy = "recommended" } = options;
+	const prefCode = (options.preferredLang ?? "pt").trim().toLowerCase().slice(0, 2);
+
+	const filtered = images.filter((img) => {
+		switch (langFilter) {
+			case "all":
+				return true;
+			case "textless":
+				return img.iso6391 === null;
+			case "pt":
+				return img.iso6391 === "pt";
+			case "en":
+				return img.iso6391 === "en";
+			case "other":
+				return img.iso6391 !== null && img.iso6391 !== "pt" && img.iso6391 !== "en";
+		}
+	});
+
+	const langRank = (img: TmdbImageAsset): number => {
+		if (langFilter !== "all") return 0;
+		if (kind === "backdrop") {
+			if (img.iso6391 === null) return 3;
+			if (img.iso6391 === prefCode) return 2;
+			if (img.iso6391 === "en") return 1;
+			return 0;
+		}
+		// Posters: prioritize user's preferred language, then English, then textless, then other
+		if (img.iso6391 === prefCode) return 3;
+		if (img.iso6391 === (prefCode === "en" ? "pt" : "en")) return 2;
+		if (img.iso6391 === null) return 1;
+		return 0;
+	};
+
+	return filtered.slice().sort((a, b) => {
+		if (sortBy === "resolution") {
+			const areaDiff = b.width * b.height - a.width * a.height;
+			if (areaDiff !== 0) return areaDiff;
+			if (b.voteCount !== a.voteCount) return b.voteCount - a.voteCount;
+			return b.voteAverage - a.voteAverage;
+		}
+
+		const rankDiff = langRank(b) - langRank(a);
+		if (rankDiff !== 0) return rankDiff;
+		if (b.voteCount !== a.voteCount) return b.voteCount - a.voteCount;
+		if (Math.abs(b.voteAverage - a.voteAverage) > 0.001) {
+			return b.voteAverage - a.voteAverage;
+		}
+		return b.width * b.height - a.width * a.height;
+	});
 }

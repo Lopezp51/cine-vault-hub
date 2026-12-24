@@ -17,10 +17,18 @@ function stripWikilink(raw: string): string {
 		.trim();
 }
 
+function appendCacheBust(url: string, cacheBust?: number): string {
+	if (!cacheBust) return url;
+	if (/^https?:\/\//i.test(url) || url.startsWith("data:")) return url;
+	const sep = url.includes("?") ? "&" : "?";
+	return `${url}${sep}cvh_v=${cacheBust}`;
+}
+
 export function resolveVaultAssetUrl(
 	app: App,
 	rawPath: string,
-	sourceFilePath: string
+	sourceFilePath: string,
+	cacheBust?: number
 ): string | null {
 	const cleaned = stripWikilink(rawPath);
 	if (!cleaned) return null;
@@ -31,16 +39,16 @@ export function resolveVaultAssetUrl(
 	const normalized = normalizePath(cleaned);
 	const direct = app.vault.getAbstractFileByPath(normalized);
 	if (direct instanceof TFile) {
-		return app.vault.getResourcePath(direct);
+		return appendCacheBust(app.vault.getResourcePath(direct), cacheBust);
 	}
 
 	const resolved = app.metadataCache.getFirstLinkpathDest(cleaned, sourceFilePath);
 	if (resolved instanceof TFile) {
-		return app.vault.getResourcePath(resolved);
+		return appendCacheBust(app.vault.getResourcePath(resolved), cacheBust);
 	}
 
 	try {
-		return app.vault.adapter.getResourcePath(normalized);
+		return appendCacheBust(app.vault.adapter.getResourcePath(normalized), cacheBust);
 	} catch {
 		return null;
 	}

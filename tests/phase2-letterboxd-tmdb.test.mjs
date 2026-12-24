@@ -515,3 +515,77 @@ test("navHistory supports push, back, forward, replace, and branch truncation", 
 	assert.equal(canGoForward(hist), false);
 	assert.deepEqual(hist.entries, ["showcase", "library:filtered", "detail:2"]);
 });
+
+test("TMDB images normalize, summarize languages, filter textless/pt/en/other, and sort properly", async () => {
+	const {
+		normalizeTmdbImages,
+		summarizeTmdbImageLangs,
+		filterAndSortTmdbImages,
+	} = await importTs("src/data/tmdbNormalize.ts");
+
+	const normalized = normalizeTmdbImages(438631, "movie", {
+		posters: [
+			{ file_path: "/en-hi.jpg", iso_639_1: "en", width: 2000, height: 3000, vote_average: 5.4, vote_count: 10 },
+			{ file_path: "/pt-1.jpg", iso_639_1: "pt", width: 1000, height: 1500, vote_average: 5.2, vote_count: 4 },
+			{ file_path: "/pt-1.jpg", iso_639_1: "pt", width: 1000, height: 1500, vote_average: 5.2, vote_count: 4 }, // duplicate
+			{ file_path: "/clean.jpg", iso_639_1: null, width: 2000, height: 3000, vote_average: 5.5, vote_count: 8 },
+			{ file_path: "/ja-1.jpg", iso_639_1: "ja", width: 1400, height: 2100, vote_average: 5.1, vote_count: 2 },
+			{ file_path: "invalid-no-slash.jpg", iso_639_1: "en", width: 500, height: 750 },
+		],
+		backdrops: [
+			{ file_path: "/bd-en.jpg", iso_639_1: "en", width: 3840, height: 2160, vote_average: 5.6, vote_count: 12 },
+			{ file_path: "/bd-clean.jpg", iso_639_1: null, width: 1920, height: 1080, vote_average: 5.3, vote_count: 5 },
+			{ file_path: "/bd-xx.jpg", iso_639_1: "xx", width: 3840, height: 2160, vote_average: 5.1, vote_count: 1 },
+		],
+	});
+
+	assert.equal(normalized.posters.length, 4);
+	assert.equal(normalized.backdrops.length, 3);
+
+	const posterCounts = summarizeTmdbImageLangs(normalized.posters);
+	assert.deepEqual(posterCounts, { all: 4, textless: 1, pt: 1, en: 1, other: 1 });
+
+	const backdropCounts = summarizeTmdbImageLangs(normalized.backdrops);
+	assert.deepEqual(backdropCounts, { all: 3, textless: 2, pt: 0, en: 1, other: 0 });
+
+	// Posters recommended in pt-BR should put PT first, then EN, then textless, then other
+	const ptPosters = filterAndSortTmdbImages(normalized.posters, {
+		kind: "poster",
+		langFilter: "all",
+		preferredLang: "pt-BR",
+		sortBy: "recommended",
+	});
+	assert.deepEqual(
+		ptPosters.map((p) => p.filePath),
+		["/pt-1.jpg", "/en-hi.jpg", "/clean.jpg", "/ja-1.jpg"]
+	);
+
+	// Backdrops recommended should prioritize textless first
+	const recBackdrops = filterAndSortTmdbImages(normalized.backdrops, {
+		kind: "backdrop",
+		langFilter: "all",
+		preferredLang: "pt-BR",
+		sortBy: "recommended",
+	});
+	assert.equal(recBackdrops[0].filePath, "/bd-clean.jpg");
+	assert.equal(recBackdrops[1].filePath, "/bd-xx.jpg");
+	assert.equal(recBackdrops[2].filePath, "/bd-en.jpg");
+
+	// Resolution sort ignores language buckets and sorts by pixel area desc
+	const resBackdrops = filterAndSortTmdbImages(normalized.backdrops, {
+		kind: "backdrop",
+		langFilter: "all",
+		preferredLang: "pt-BR",
+		sortBy: "resolution",
+	});
+	assert.equal(resBackdrops[0].filePath, "/bd-en.jpg");
+	assert.equal(resBackdrops[1].filePath, "/bd-xx.jpg");
+	assert.equal(resBackdrops[2].filePath, "/bd-clean.jpg");
+
+	// Textless filter keeps only null iso6391
+	const textlessOnly = filterAndSortTmdbImages(normalized.backdrops, {
+		kind: "backdrop",
+		langFilter: "textless",
+	});
+	assert.equal(textlessOnly.length, 2);
+});

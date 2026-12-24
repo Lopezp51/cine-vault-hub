@@ -33,6 +33,7 @@ import {
 import {
 	buildTmdbImageUrl,
 	mergeTmdbIntoEditable,
+	type TmdbImageKind,
 	type TmdbMediaKind,
 	type TmdbSearchResult,
 } from "../../data/tmdbNormalize";
@@ -46,6 +47,7 @@ import {
 	EditIcon,
 	ExternalLinkIcon,
 	HeartIcon,
+	ImageIcon,
 	LayersIcon,
 	ListIcon,
 	MediaTypeIcon,
@@ -61,6 +63,7 @@ import {
 import { RatingBadge, RatingEditor } from "./RatingControl";
 import { MediaNotebookPanel } from "./MediaNotebookPanel";
 import { LogSessionModal } from "./LogSessionModal";
+import { TmdbArtworkPickerModal } from "./TmdbArtworkPickerModal";
 
 export interface MediaDetailModalProps {
 	app: App;
@@ -181,6 +184,7 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 	const [tmdbError, setTmdbError] = useState<string | null>(null);
 	const [showLogSession, setShowLogSession] = useState(false);
 	const [showListPicker, setShowListPicker] = useState(false);
+	const [artworkPickerTab, setArtworkPickerTab] = useState<TmdbImageKind | null>(null);
 	const [backdropFailed, setBackdropFailed] = useState(false);
 
 	useEffect(() => {
@@ -199,6 +203,7 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 		setShowTmdbPanel(false);
 		setShowLogSession(false);
 		setShowListPicker(false);
+		setArtworkPickerTab(null);
 		setBackdropFailed(false);
 		setTmdbCandidates([]);
 		setTmdbError(null);
@@ -211,13 +216,13 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent): void => {
 			if (e.key === "Escape") {
-				if (showLogSession) return;
+				if (showLogSession || artworkPickerTab !== null) return;
 				onClose();
 			}
 		};
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
-	}, [onClose, showLogSession]);
+	}, [onClose, showLogSession, artworkPickerTab]);
 
 	const activeType = isEditing ? draft.type : item.type;
 	const activeStatus = draft.status;
@@ -542,14 +547,24 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 
 						<div className="cvh-studio-actions">
 							{hasTmdbKey && !isEditing && (
-								<button
-									type="button"
-									className={`cvh-btn-secondary cvh-btn-sm ${showTmdbPanel ? "is-active-tool" : ""}`}
-									onClick={handleToggleTmdbPanel}
-								>
-									<SparklesIcon size={13} />
-									<span>{t("tmdb.enrichButton")}</span>
-								</button>
+								<>
+									<button
+										type="button"
+										className="cvh-btn-secondary cvh-btn-sm"
+										onClick={() => setArtworkPickerTab("poster")}
+									>
+										<ImageIcon size={13} />
+										<span>{t("artwork.button")}</span>
+									</button>
+									<button
+										type="button"
+										className={`cvh-btn-secondary cvh-btn-sm ${showTmdbPanel ? "is-active-tool" : ""}`}
+										onClick={handleToggleTmdbPanel}
+									>
+										<SparklesIcon size={13} />
+										<span>{t("tmdb.enrichButton")}</span>
+									</button>
+								</>
 							)}
 							{!isEditing ? (
 								<button
@@ -614,6 +629,17 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 							</button>
 						</div>
 					</div>
+					{hasTmdbKey && !isEditing && (
+						<button
+							type="button"
+							className="cvh-studio-banner-pick-btn"
+							title={t("artwork.changeBackdrop")}
+							onClick={() => setArtworkPickerTab("backdrop")}
+						>
+							<ImageIcon size={12} />
+							<span>{t("artwork.changeBackdrop")}</span>
+						</button>
+					)}
 				</header>
 
 				{/* 3-Column Cinema Editorial Workspace */}
@@ -747,6 +773,17 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 											</span>
 										</div>
 									</div>
+								)}
+								{hasTmdbKey && !isEditing && (
+									<button
+										type="button"
+										className="cvh-studio-poster-pick-btn"
+										title={t("artwork.changePoster")}
+										onClick={() => setArtworkPickerTab("poster")}
+									>
+										<ImageIcon size={12} />
+										<span>{t("artwork.changePoster")}</span>
+									</button>
 								)}
 							</div>
 
@@ -2001,6 +2038,24 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 					onClose={() => setShowLogSession(false)}
 					onLogged={(filePath, patch) => {
 						onPatchItem?.(filePath, patch);
+						if (!onPatchItem) onSaved();
+					}}
+				/>
+			)}
+
+			{artworkPickerTab && (
+				<TmdbArtworkPickerModal
+					app={app}
+					item={item}
+					settings={settings}
+					initialTab={artworkPickerTab}
+					onClose={() => setArtworkPickerTab(null)}
+					onApplied={(patch) => {
+						setDraft((prev) => ({ ...prev, ...patch }));
+						if (patch.backdrop !== undefined) {
+							setBackdropFailed(false);
+						}
+						onPatchItem?.(item.filePath, patch);
 						if (!onPatchItem) onSaved();
 					}}
 				/>

@@ -472,6 +472,7 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 				const nextPoster = patch.poster !== undefined ? patch.poster : current.poster;
 				const nextBackdrop =
 					patch.backdrop !== undefined ? patch.backdrop : current.backdrop;
+				const stamp = Date.now();
 				const updated: MediaItem = {
 					...current,
 					...patch,
@@ -479,16 +480,16 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 					posterUrl:
 						patch.poster !== undefined
 							? nextPoster
-								? resolveVaultAssetUrl(app, nextPoster, filePath)
+								? resolveVaultAssetUrl(app, nextPoster, filePath, stamp)
 								: null
 							: current.posterUrl,
 					backdropUrl:
 						patch.backdrop !== undefined
 							? nextBackdrop
-								? resolveVaultAssetUrl(app, nextBackdrop, filePath)
+								? resolveVaultAssetUrl(app, nextBackdrop, filePath, stamp)
 								: null
 							: current.backdropUrl,
-					mtime: Date.now(),
+					mtime: stamp,
 				};
 				const nextList = prev.slice();
 				nextList[idx] = updated;
