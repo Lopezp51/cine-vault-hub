@@ -56,8 +56,6 @@ import { ShowcaseView } from "./components/ShowcaseView";
 import { DiaryView } from "./components/DiaryView";
 import { ListsView } from "./components/ListsView";
 import { AnalyticsView } from "./components/AnalyticsView";
-import { ConnectionsView } from "./components/ConnectionsView";
-import { makeMediaNodeId } from "../data/connectionsGraph";
 import { MediaDetailModal } from "./components/MediaDetailModal";
 import { AddMediaModal } from "./components/AddMediaModal";
 import { LetterboxdImportModal } from "./components/LetterboxdImportModal";
@@ -85,7 +83,6 @@ interface HubNavSnapshot {
 	filters: MediaFilterState;
 	selectedItemId: string | null;
 	selectedListId: string | null;
-	connectionsFocusNodeId: string | null;
 }
 
 function areFiltersEqual(a: MediaFilterState, b: MediaFilterState): boolean {
@@ -114,7 +111,6 @@ function areSnapshotsEqual(a: HubNavSnapshot, b: HubNavSnapshot): boolean {
 		a.tab === b.tab &&
 		a.selectedItemId === b.selectedItemId &&
 		a.selectedListId === b.selectedListId &&
-		a.connectionsFocusNodeId === b.connectionsFocusNodeId &&
 		areFiltersEqual(a.filters, b.filters)
 	);
 }
@@ -143,7 +139,6 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 			filters: DEFAULT_FILTER_STATE,
 			selectedItemId: null,
 			selectedListId: null,
-			connectionsFocusNodeId: null,
 		})
 	);
 	const [viewMode, setViewMode] = useState<ViewMode>(settings.defaultViewMode);
@@ -161,7 +156,6 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 	const filters = currentSnap.filters;
 	const selectedItemId = currentSnap.selectedItemId;
 	const selectedListId = currentSnap.selectedListId;
-	const connectionsFocusNodeId = currentSnap.connectionsFocusNodeId;
 	const backEnabled = canGoBack(navHistory);
 	const forwardEnabled = canGoForward(navHistory);
 
@@ -188,8 +182,6 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 						tab,
 						selectedItemId: null,
 						selectedListId: tab === "lists" ? cur.selectedListId : null,
-						connectionsFocusNodeId:
-							tab === "connections" ? cur.connectionsFocusNodeId : null,
 					},
 					areSnapshotsEqual
 				);
@@ -197,13 +189,6 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 		},
 		[]
 	);
-
-	const handleConnectionsFocusChange = useCallback((nodeId: string | null) => {
-		setNavHistory((prev) => {
-			const cur = currentNavState(prev);
-			return replaceNavHistory(prev, { ...cur, connectionsFocusNodeId: nodeId });
-		});
-	}, []);
 
 	const handleSelectListId = useCallback((listId: string | null) => {
 		setNavHistory((prev) => {
@@ -287,7 +272,6 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 				filters: { ...DEFAULT_FILTER_STATE, genre },
 				selectedItemId: null,
 				selectedListId: null,
-				connectionsFocusNodeId: null,
 			});
 		},
 		[navigateTo]
@@ -300,7 +284,6 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 				filters: { ...DEFAULT_FILTER_STATE, franchise, sortBy: "year_asc" },
 				selectedItemId: null,
 				selectedListId: null,
-				connectionsFocusNodeId: null,
 			});
 		},
 		[navigateTo]
@@ -313,20 +296,6 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 				filters: { ...DEFAULT_FILTER_STATE, ...patch },
 				selectedItemId: null,
 				selectedListId: null,
-				connectionsFocusNodeId: null,
-			});
-		},
-		[navigateTo]
-	);
-
-	const handleExploreConnections = useCallback(
-		(item: MediaItem) => {
-			navigateTo({
-				tab: "connections",
-				filters: DEFAULT_FILTER_STATE,
-				selectedItemId: null,
-				selectedListId: null,
-				connectionsFocusNodeId: makeMediaNodeId(item.id),
 			});
 		},
 		[navigateTo]
@@ -699,13 +668,12 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 		{ id: "diary", label: t("tabs.diary") },
 		{ id: "lists", label: t("tabs.lists") },
 		{ id: "analytics", label: t("tabs.analytics") },
-		{ id: "connections", label: t("tabs.connections") },
 	];
 
 	return (
 		<div
 			ref={rootRef}
-			className={`cvh-root ${activeTheme.active ? "has-dynamic-theme" : ""} ${hasModalOpen ? "has-modal-open" : ""} ${activeTab === "connections" ? "is-connections-tab" : ""}`}
+			className={`cvh-root ${activeTheme.active ? "has-dynamic-theme" : ""} ${hasModalOpen ? "has-modal-open" : ""}`}
 			style={rootStyle}
 		>
 			<header className="cvh-toolbar">
@@ -900,16 +868,6 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 							onOpenWrapped={() => handleOpenWrapped(undefined)}
 							onOpenTriage={() => setShowTriageModal(true)}
 						/>
-					) : activeTab === "connections" ? (
-						<ConnectionsView
-							items={items}
-							lists={curatedLists}
-							settings={settings}
-							initialFocusNodeId={connectionsFocusNodeId}
-							onFocusNodeChange={handleConnectionsFocusChange}
-							onSelectItem={handleSelectItem}
-							onApplyLibraryFilter={handleApplyAnalyticsFilter}
-						/>
 					) : (
 						<div className="cvh-library">
 							<FilterBar
@@ -978,7 +936,6 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 					onPatchItem={handlePatchItem}
 					onSelectItem={handleSelectItem}
 					onExploreFranchise={handleExploreFranchise}
-					onExploreConnections={handleExploreConnections}
 					onListsChanged={refreshLists}
 				/>
 			)}

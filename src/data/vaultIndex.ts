@@ -68,6 +68,7 @@ const EXCLUDED_YAML_TYPES = new Set([
 	"wrapped",
 	"painel",
 	"dashboard",
+	"graph-hub",
 ]);
 
 export function indexSingleVaultFile(

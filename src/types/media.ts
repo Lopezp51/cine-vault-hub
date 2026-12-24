@@ -73,7 +73,7 @@ export type RatingDisplayMode = "stars" | "ten" | "both";
 
 export type ViewMode = "poster" | "wide" | "compact";
 
-export type HubTab = "showcase" | "library" | "diary" | "lists" | "analytics" | "connections";
+export type HubTab = "showcase" | "library" | "diary" | "lists" | "analytics";
 
 export type MediaSortKey =
 	| "recent"
@@ -253,6 +253,12 @@ export interface CineVaultSettings {
 	tmdbLanguage: string;
 	tmdbRegion: string;
 	downloadAssetsLocally: boolean;
+	graphHubsFolder: string;
+	graphSyncGenres: boolean;
+	graphSyncFranchises: boolean;
+	graphSyncDirectors: boolean;
+	graphMinFranchiseCount: number;
+	graphMinDirectorCount: number;
 }
 
 export const DEFAULT_SETTINGS: CineVaultSettings = {
@@ -278,6 +284,12 @@ export const DEFAULT_SETTINGS: CineVaultSettings = {
 	tmdbLanguage: "pt-BR",
 	tmdbRegion: "BR",
 	downloadAssetsLocally: true,
+	graphHubsFolder: "Conexoes",
+	graphSyncGenres: true,
+	graphSyncFranchises: true,
+	graphSyncDirectors: false,
+	graphMinFranchiseCount: 2,
+	graphMinDirectorCount: 2,
 };
 
 export function isEpisodicType(type: ConcreteMediaType): boolean {

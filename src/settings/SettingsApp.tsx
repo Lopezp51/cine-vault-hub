@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import type { App } from "obsidian";
 import type {
 	CineVaultSettings,
 	MediaItem,
@@ -15,6 +16,7 @@ import { AboutTab } from "./tabs/AboutTab";
 type SettingsTabId = "general" | "cards" | "library" | "integrations" | "data" | "about";
 
 export interface SettingsAppProps {
+	app: App;
 	initialSettings: CineVaultSettings;
 	indexedItems: MediaItem[];
 	pluginVersion: string;
@@ -32,12 +34,13 @@ const SETTINGS_TABS: SettingsTabId[] = [
 ];
 
 const SettingsInner: React.FC<{
+	app: App;
 	settings: CineVaultSettings;
 	indexedItems: MediaItem[];
 	pluginVersion: string;
 	update: <K extends keyof CineVaultSettings>(key: K, value: CineVaultSettings[K]) => void;
 	replaceAll: (next: CineVaultSettings) => void;
-}> = ({ settings, indexedItems, pluginVersion, update, replaceAll }) => {
+}> = ({ app, settings, indexedItems, pluginVersion, update, replaceAll }) => {
 	const { t } = useI18n();
 	const [activeTab, setActiveTab] = useState<SettingsTabId>("general");
 
@@ -67,8 +70,10 @@ const SettingsInner: React.FC<{
 			case "data":
 				return (
 					<DataTab
+						app={app}
 						settings={settings}
 						items={indexedItems}
+						update={update}
 						onReplaceSettings={replaceAll}
 					/>
 				);
@@ -134,6 +139,7 @@ const SettingsInner: React.FC<{
 };
 
 export const SettingsApp: React.FC<SettingsAppProps> = ({
+	app,
 	initialSettings,
 	indexedItems,
 	pluginVersion,
@@ -162,6 +168,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
 			systemLanguage={systemLanguage}
 		>
 			<SettingsInner
+				app={app}
 				settings={settings}
 				indexedItems={indexedItems}
 				pluginVersion={pluginVersion}

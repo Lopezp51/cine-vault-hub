@@ -28,6 +28,11 @@ import {
 	type NotebookEntryInput,
 	type NotebookTemplateId,
 } from "./mediaNotebook";
+import {
+	buildObsidianGraphConfig,
+	isManagedGraphHubMarkdown,
+	planObsidianGraphHubs,
+} from "./obsidianGraphSync";
 
 async function ensureFolderExists(app: App, folderPath: string): Promise<void> {
 	const normalized = normalizePath(folderPath);
@@ -345,4 +350,160 @@ export async function createWrappedMarkdownNote(
 	const leaf = app.workspace.getLeaf(true);
 	await leaf.openFile(file);
 	return file;
+}
+
+interface ObsidianAppWithInternals {
+	commands?: {
+		executeCommandById?: (id: string) => void;
+	};
+	internalPlugins?: {
+		plugins?: {
+			graph?: {
+				instance?: {
+					options?: Record<string, unknown>;
+					saveOptions?: () => void;
+				};
+			};
+		};
+	};
+}
+
+export interface ObsidianGraphSyncResult {
+	created: number;
+	updated: number;
+	unchanged: number;
+	removed: number;
+	genres: number;
+	franchises: number;
+	directors: number;
+	totalHubs: number;
+}
+
+function collectMarkdownFilesInFolder(folder: TFolder, out: TFile[]): void {
+	for (const child of folder.children) {
+		if (child instanceof TFolder) {
+			collectMarkdownFilesInFolder(child, out);
+		} else if (child instanceof TFile && child.extension.toLowerCase() === "md") {
+			out.push(child);
+		}
+	}
+}
+
+/**
+ * Generates/updates lightweight hub MOC notes inside `settings.graphHubsFolder`
+ * (e.g. `Conexoes/Generos/` and `Conexoes/Franquias/`) without modifying any media note,
+ * cleans up stale managed hubs, and applies cinematic colorGroups to `.obsidian/graph.json`.
+ */
+export async function syncObsidianGraphHubs(
+	app: App,
+	items: MediaItem[],
+	settings: CineVaultSettings,
+	locale: ResolvedLocale,
+	applyGraphTheme = true
+): Promise<ObsidianGraphSyncResult> {
+	const planned = planObsidianGraphHubs(items, settings, locale);
+	const plannedPaths = new Set<string>(planned.map((p) => normalizePath(p.path)));
+
+	let created = 0;
+	let updated = 0;
+	let unchanged = 0;
+	let removed = 0;
+
+	for (const note of planned) {
+		const normPath = normalizePath(note.path);
+		const lastSlash = normPath.lastIndexOf("/");
+		if (lastSlash > 0) {
+			await ensureFolderExists(app, normPath.slice(0, lastSlash));
+		}
+
+		const existing = app.vault.getAbstractFileByPath(normPath);
+		if (existing instanceof TFile) {
+			const currentContent = await app.vault.cachedRead(existing);
+			if (currentContent === note.markdown) {
+				unchanged += 1;
+			} else {
+				await app.vault.modify(existing, note.markdown);
+				updated += 1;
+			}
+		} else {
+			await app.vault.create(normPath, note.markdown);
+			created += 1;
+		}
+	}
+
+	// Safely prune stale hubs ONLY inside graphHubsFolder AND ONLY if managed_by: cine-vault-hub
+	const hubsRootPath = normalizePath(
+		settings.graphHubsFolder.trim().replace(/^\/+|\/+$/g, "") || "Conexoes"
+	);
+	const hubsRoot = app.vault.getAbstractFileByPath(hubsRootPath);
+	if (hubsRoot instanceof TFolder) {
+		const existingFiles: TFile[] = [];
+		collectMarkdownFilesInFolder(hubsRoot, existingFiles);
+		for (const file of existingFiles) {
+			if (plannedPaths.has(normalizePath(file.path))) continue;
+			try {
+				const raw = await app.vault.cachedRead(file);
+				if (isManagedGraphHubMarkdown(raw)) {
+					await app.vault.trash(file, true);
+					removed += 1;
+				}
+			} catch {
+				// Skip unreadable files safely
+			}
+		}
+	}
+
+	if (applyGraphTheme) {
+		const configPath = normalizePath(`${app.vault.configDir}/graph.json`);
+		let existingGraphJson: Record<string, unknown> = {};
+		try {
+			if (await app.vault.adapter.exists(configPath)) {
+				const rawJson = await app.vault.adapter.read(configPath);
+				const parsed: unknown = JSON.parse(rawJson);
+				if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+					existingGraphJson = parsed as Record<string, unknown>;
+				}
+			}
+		} catch {
+			existingGraphJson = {};
+		}
+
+		const nextConfig = buildObsidianGraphConfig(settings, existingGraphJson);
+		await app.vault.adapter.write(configPath, JSON.stringify(nextConfig, null, 2));
+
+		const internal = app as unknown as ObsidianAppWithInternals;
+		const graphInst = internal.internalPlugins?.plugins?.graph?.instance;
+		if (graphInst?.options) {
+			Object.assign(graphInst.options, nextConfig);
+			graphInst.saveOptions?.();
+		}
+	}
+
+	return {
+		created,
+		updated,
+		unchanged,
+		removed,
+		genres: planned.filter((p) => p.kind === "genre").length,
+		franchises: planned.filter((p) => p.kind === "franchise").length,
+		directors: planned.filter((p) => p.kind === "director").length,
+		totalHubs: planned.length,
+	};
+}
+
+export function openObsidianGlobalGraph(app: App): void {
+	const internal = app as unknown as ObsidianAppWithInternals;
+	internal.commands?.executeCommandById?.("graph:open");
+}
+
+export async function openObsidianLocalGraphForNote(
+	app: App,
+	filePath: string
+): Promise<void> {
+	const abstract = app.vault.getAbstractFileByPath(normalizePath(filePath));
+	if (!(abstract instanceof TFile)) return;
+	const leaf = app.workspace.getLeaf(true);
+	await leaf.openFile(abstract);
+	const internal = app as unknown as ObsidianAppWithInternals;
+	internal.commands?.executeCommandById?.("graph:open-local");
 }

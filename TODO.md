@@ -33,9 +33,8 @@
   - [x] **Ficha Studio (`MediaDetailModal`)** — revisão final de alinhamento e UX
   - [x] **Seletor de Capas e Banners (TMDB Images)** — manter o download padrão ao criar a nota e permitir trocar pôster (`poster`) e banner (`backdrop`) depois pela Ficha Studio via `/{movie|tv}/{id}/images` (filtros de idioma/sem texto, preview em grade e substituição segura no vault)
   - [x] **Pente fino nos Modais Auxiliares & Configurações** — revisão rápida de `AddMediaModal`, `LetterboxdImportModal`, `TmdbSyncPopover` e aba de Configurações (`SettingsTab`), além de opção segura de excluir nota (lixeira) ao editar na Ficha Studio
-  - [x] Evoluir o **Gráfico das Conexões** (aba dedicada `Conexões` em Canvas 2D HiDPI com camadas ligáveis para Franquias, Diretores, Elenco, Listas e Gêneros, filtros rápidos, busca com voo de câmera, inspetor lateral retrátil, Modo Foco 1–2 saltos e atalho direto na Ficha Studio)
+  - [x] Evoluir o **Gráfico das Conexões** (integração nativa com o Gráfico do Obsidian: geração automática de hubs MOC em `Conexoes/Generos/` e `Conexoes/Franquias/` sem alterar as notas de mídia, paleta de cores em `.obsidian/graph.json`, comando + Configurações → Dados para sincronizar e atalho **Gráfico Local** direto na Ficha Studio)
 
 ## Pós-`v1.0.0` — Evoluções Futuras (Backlog)
-- [ ] **Gráfico das Conexões — Caminho mais curto ("6 Graus"):** escolher Obra/Pessoa A → B e iluminar a ponte mais curta ligando os dois no acervo
-- [ ] **Gráfico das Conexões — Mini-pôsteres nos nós:** renderizar pôsteres circulares dentro dos nós de obra ao aproximar o zoom ou selecionar
-- [ ] **Gráfico das Conexões — Preset padrão configurável:** permitir salvar/escolher camadas iniciais preferidas (ex.: Franquias + Diretores + Elenco 3+ já ligados ao abrir)
+- [ ] **Sincronização automática do Gráfico do Obsidian** (atualizar hubs em `Conexoes/` automaticamente ao criar/editar obras)
+- [ ] **Opção de notas-hub para Estúdios / Décadas** no sincronizador do Gráfico do Obsidian

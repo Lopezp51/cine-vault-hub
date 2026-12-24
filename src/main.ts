@@ -1,7 +1,9 @@
-import { Plugin, WorkspaceLeaf, getLanguage } from "obsidian";
-import { configureI18n, t } from "./i18n";
+import { Notice, Plugin, WorkspaceLeaf, getLanguage } from "obsidian";
+import { configureI18n, resolveLocale, t } from "./i18n";
 import { DEFAULT_SETTINGS, type CineVaultSettings } from "./types/media";
 import { mergeWithDefaultSettings } from "./data/settingsHelpers";
+import { indexVaultMedia } from "./data/vaultIndex";
+import { syncObsidianGraphHubs } from "./data/mediaWriter";
 import { CINE_HUB_VIEW_TYPE, CineHubView } from "./ui/CineHubView";
 import { CineVaultSettingsTab } from "./settings/SettingsTab";
 
@@ -55,6 +57,30 @@ export default class CineVaultHubPlugin extends Plugin {
 			name: t("app.wrappedCommand"),
 			callback: () => {
 				void this.activateView("wrapped");
+			},
+		});
+
+		this.addCommand({
+			id: "sync-obsidian-graph-cine-vault",
+			name: t("app.syncGraphCommand"),
+			callback: async () => {
+				const items = indexVaultMedia(this.app, this.settings);
+				const res = await syncObsidianGraphHubs(
+					this.app,
+					items,
+					this.settings,
+					resolveLocale(this.settings.language, getLanguage()),
+					true
+				);
+				new Notice(
+					t("graph.syncedNotice", {
+						genres: res.genres,
+						franchises: res.franchises,
+						directors: res.directors,
+						created: res.created,
+						updated: res.updated,
+					})
+				);
 			},
 		});
 

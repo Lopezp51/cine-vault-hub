@@ -105,12 +105,7 @@ export function resolveCategoryTheme(options: ResolveCategoryThemeOptions): Reso
 		};
 	}
 
-	if (
-		activeTab === "lists" ||
-		activeTab === "diary" ||
-		activeTab === "connections" ||
-		selectedType === "all"
-	) {
+	if (activeTab === "lists" || activeTab === "diary" || selectedType === "all") {
 		return {
 			active: false,
 			accent: DEFAULT_ACCENT,
