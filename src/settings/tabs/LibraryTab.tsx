@@ -17,6 +17,18 @@ export const LibraryTab: React.FC<SettingsTabSectionProps> = ({ settings, update
 	return (
 		<SettingCard title={t("settings.section.folders")}>
 			<SettingRow
+				name={t("hierarchy.hideSettingName")}
+				desc={t("hierarchy.hideSettingDesc")}
+				control={
+					<input
+						type="checkbox"
+						checked={settings.hideChildrenFromLibrary}
+						onChange={(e) => update("hideChildrenFromLibrary", e.target.checked)}
+					/>
+				}
+			/>
+
+			<SettingRow
 				name={t("settings.organizeByDecade")}
 				desc={t("settings.organizeByDecade.desc")}
 				control={

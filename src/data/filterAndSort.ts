@@ -1,11 +1,13 @@
 import {
 	CONCRETE_MEDIA_TYPES,
+	type ChildFilterMode,
 	type ConcreteMediaType,
 	type MediaItem,
 	type MediaSortKey,
 	type MediaTypeId,
 	type WatchStatus,
 } from "../types/media";
+import { matchesChildVisibility } from "./seriesTracker";
 
 export type DockSourceKind = "streaming" | "format";
 
@@ -36,6 +38,7 @@ export interface MediaFilterState {
 	onlyOwned: boolean;
 	onlyCinema: boolean;
 	onlyOwnedUnwatched: boolean;
+	childFilter?: ChildFilterMode;
 	minRating: number;
 	exactRating: number | null;
 	searchQuery: string;
@@ -55,6 +58,7 @@ export const DEFAULT_FILTER_STATE: MediaFilterState = {
 	onlyOwned: false,
 	onlyCinema: false,
 	onlyOwnedUnwatched: false,
+	childFilter: "default",
 	minRating: 0,
 	exactRating: null,
 	searchQuery: "",
@@ -75,6 +79,7 @@ export function hasActiveFilters(state: MediaFilterState): boolean {
 		state.onlyOwned ||
 		state.onlyCinema ||
 		state.onlyOwnedUnwatched ||
+		(state.childFilter !== undefined && state.childFilter !== "default") ||
 		state.minRating > 0 ||
 		state.exactRating !== null ||
 		state.searchQuery.trim().length > 0
@@ -239,16 +244,23 @@ function matchesSource(item: MediaItem, sourceKey: string): boolean {
 	return true;
 }
 
+export interface FilterMediaOptions {
+	hideChildrenFromLibrary?: boolean;
+}
+
 export function filterAndSortMedia(
 	items: MediaItem[],
-	state: MediaFilterState
+	state: MediaFilterState,
+	options: FilterMediaOptions = {}
 ): MediaItem[] {
 	const queryLower = state.searchQuery.trim().toLowerCase();
 	const genreLower = state.genre === "all" ? "" : state.genre.toLowerCase();
 	const franchiseLower =
 		state.franchise && state.franchise !== "all" ? state.franchise.trim().toLowerCase() : "";
+	const hideChildren = options.hideChildrenFromLibrary ?? false;
 
 	const filtered = items.filter((item) => {
+		if (!matchesChildVisibility(item, state.childFilter, hideChildren)) return false;
 		if (state.type !== "all" && item.type !== state.type) return false;
 		if (state.source && !matchesSource(item, state.source)) return false;
 		if (state.status !== "all" && item.status !== state.status) return false;

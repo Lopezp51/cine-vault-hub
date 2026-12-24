@@ -13,6 +13,7 @@ import { useI18n } from "../../i18n/react";
 import {
 	DiscIcon,
 	HeartIcon,
+	LayersIcon,
 	MediaTypeIcon,
 	StatusIcon,
 	TicketIcon,
@@ -21,6 +22,7 @@ import { RatingBadge } from "./RatingControl";
 
 export interface MediaCardProps {
 	item: MediaItem;
+	childCount?: number;
 	viewMode: ViewMode;
 	ratingDisplayMode: RatingDisplayMode;
 	badges: CardBadgeVisibility;
@@ -50,6 +52,7 @@ function getStatusSlug(status: MediaItem["status"]): string {
 
 const MediaCardInner: React.FC<MediaCardProps> = ({
 	item,
+	childCount = 0,
 	viewMode,
 	ratingDisplayMode,
 	badges,
@@ -58,6 +61,11 @@ const MediaCardInner: React.FC<MediaCardProps> = ({
 	onIncrementEpisode,
 }) => {
 	const { t, mediaTypeLabel, statusLabel } = useI18n();
+	const entryTypeBadge = item.entryType
+		? item.entryType === "season" && item.seasonNumber !== undefined && item.seasonNumber > 0
+			? `S${item.seasonNumber}`
+			: t(`hierarchy.entryType.${item.entryType}`)
+		: null;
 	const statusSlug = getStatusSlug(item.status);
 	const palette = CATEGORY_THEME_PALETTES[item.type];
 	const episodic = isEpisodicType(item.type);
@@ -155,6 +163,18 @@ const MediaCardInner: React.FC<MediaCardProps> = ({
 						<span className="cvh-pill cvh-pill-subtle">
 							<MediaTypeIcon type={item.type} size={12} />
 							{mediaTypeLabel(item.type)}
+						</span>
+					)}
+					{entryTypeBadge && (
+						<span className="cvh-pill cvh-pill-child-entry">
+							<LayersIcon size={11} />
+							{entryTypeBadge}
+						</span>
+					)}
+					{childCount > 0 && (
+						<span className="cvh-pill cvh-pill-child-count">
+							<LayersIcon size={11} />
+							{t("hierarchy.childBadge", { count: childCount })}
 						</span>
 					)}
 					{badges.showProgress && progressLabel && (
@@ -286,6 +306,18 @@ const MediaCardInner: React.FC<MediaCardProps> = ({
 								{t("card.rewatchBadge", { count: item.watchCount })}
 							</span>
 						)}
+						{entryTypeBadge && (
+							<span className="cvh-pill cvh-pill-child-entry">
+								<LayersIcon size={11} />
+								{entryTypeBadge}
+							</span>
+						)}
+						{childCount > 0 && (
+							<span className="cvh-pill cvh-pill-child-count">
+								<LayersIcon size={11} />
+								{t("hierarchy.childBadge", { count: childCount })}
+							</span>
+						)}
 					</div>
 
 					{badges.showProgress && (progressLabel || canIncrementEp) && (
@@ -374,10 +406,24 @@ const MediaCardInner: React.FC<MediaCardProps> = ({
 
 				{(item.seenInCinema ||
 					item.watchCount > 1 ||
+					entryTypeBadge !== null ||
+					childCount > 0 ||
 					(badges.showOwnedFormat &&
 						item.mediaFormat &&
 						item.mediaFormat !== "Streaming")) && (
 					<div className="cvh-poster-bottom-badges">
+						{entryTypeBadge && (
+							<span className="cvh-pill cvh-pill-child-entry">
+								<LayersIcon size={10} />
+								{entryTypeBadge}
+							</span>
+						)}
+						{childCount > 0 && (
+							<span className="cvh-pill cvh-pill-child-count">
+								<LayersIcon size={10} />
+								{t("hierarchy.childBadge", { count: childCount })}
+							</span>
+						)}
 						{item.watchCount > 1 && (
 							<span className="cvh-pill cvh-pill-owned">
 								{t("card.rewatchBadge", { count: item.watchCount })}

@@ -1,5 +1,7 @@
 import {
 	isEpisodicType,
+	type ChildFilterMode,
+	type ConcreteMediaEntryType,
 	type MediaEditableFields,
 	type MediaItem,
 } from "../types/media";
@@ -19,7 +21,143 @@ export interface FranchiseSummary {
 	completionPct: number;
 	avgRating: number | null;
 	totalRuntimeMin: number;
+	childCount: number;
 	chronological: MediaItem[];
+}
+
+export function isChildEntry(
+	item: Pick<MediaItem, "entryType" | "parentMedia">
+): boolean {
+	return Boolean(item.entryType) || Boolean(item.parentMedia?.trim());
+}
+
+/**
+ * Normalizes a wikilink (`[[Path/Note|Alias]]`), file path (`Animes/Attack on Titan (2013).md`),
+ * note stem, or title into a comparable lowercase key without diacritics.
+ */
+export function normalizeMediaLinkKey(ref: string | undefined): string {
+	let s = String(ref ?? "").trim();
+	if (!s) return "";
+	const wiki = s.match(/^\[\[([^\]|]+)(?:\|[^\]]+)?\]\]$/);
+	if (wiki) s = wiki[1].trim();
+	s = s.replace(/\\/g, "/");
+	if (s.includes("/")) {
+		s = s.split("/").pop() ?? s;
+	}
+	s = s.replace(/\.md$/i, "").trim();
+	return s
+		.normalize("NFD")
+		.replace(/[\u0300-\u036f]/g, "")
+		.toLowerCase()
+		.replace(/\s+/g, " ");
+}
+
+export function formatParentMediaWikilink(
+	item: Pick<MediaItem, "fileName" | "title">
+): string {
+	const stem = item.fileName.replace(/\.md$/i, "").trim() || item.title.trim();
+	return stem ? `[[${stem}]]` : "";
+}
+
+export function resolveParentMedia(
+	child: Pick<MediaItem, "parentMedia" | "filePath">,
+	allItems: MediaItem[]
+): MediaItem | null {
+	const targetKey = normalizeMediaLinkKey(child.parentMedia);
+	if (!targetKey) return null;
+
+	for (const candidate of allItems) {
+		if (candidate.filePath === child.filePath) continue;
+		if (normalizeMediaLinkKey(candidate.fileName) === targetKey) {
+			return candidate;
+		}
+	}
+
+	for (const candidate of allItems) {
+		if (candidate.filePath === child.filePath) continue;
+		if (normalizeMediaLinkKey(candidate.title) === targetKey) {
+			return candidate;
+		}
+	}
+
+	return null;
+}
+
+const ENTRY_TYPE_SORT_RANK: Record<ConcreteMediaEntryType, number> = {
+	season: 1,
+	part: 2,
+	movie: 3,
+	ova: 4,
+	special: 5,
+};
+
+export function getChildrenForParent(
+	parent: Pick<MediaItem, "filePath" | "fileName" | "title">,
+	allItems: MediaItem[]
+): MediaItem[] {
+	const stemKey = normalizeMediaLinkKey(parent.fileName);
+	const titleKey = normalizeMediaLinkKey(parent.title);
+	if (!stemKey && !titleKey) return [];
+
+	return allItems
+		.filter((candidate) => {
+			if (candidate.filePath === parent.filePath) return false;
+			if (!candidate.parentMedia?.trim()) return false;
+			const refKey = normalizeMediaLinkKey(candidate.parentMedia);
+			return refKey === stemKey || (titleKey.length > 0 && refKey === titleKey);
+		})
+		.sort((a, b) => {
+			const aSeason =
+				a.seasonNumber !== undefined && a.seasonNumber > 0 ? a.seasonNumber : 9999;
+			const bSeason =
+				b.seasonNumber !== undefined && b.seasonNumber > 0 ? b.seasonNumber : 9999;
+			if (aSeason !== bSeason) return aSeason - bSeason;
+
+			const aRank = a.entryType ? ENTRY_TYPE_SORT_RANK[a.entryType] : 9;
+			const bRank = b.entryType ? ENTRY_TYPE_SORT_RANK[b.entryType] : 9;
+			if (aRank !== bRank) return aRank - bRank;
+
+			const aYear = a.year ?? 9999;
+			const bYear = b.year ?? 9999;
+			if (aYear !== bYear) return aYear - bYear;
+
+			return a.title.localeCompare(b.title);
+		});
+}
+
+export function buildChildCountMap(allItems: MediaItem[]): Map<string, number> {
+	const countsByKey = new Map<string, number>();
+	for (const item of allItems) {
+		if (!item.parentMedia?.trim()) continue;
+		const key = normalizeMediaLinkKey(item.parentMedia);
+		if (!key) continue;
+		countsByKey.set(key, (countsByKey.get(key) ?? 0) + 1);
+	}
+
+	const result = new Map<string, number>();
+	for (const item of allItems) {
+		if (isChildEntry(item)) continue;
+		const stemKey = normalizeMediaLinkKey(item.fileName);
+		const titleKey = normalizeMediaLinkKey(item.title);
+		const count =
+			(countsByKey.get(stemKey) ?? 0) +
+			(titleKey && titleKey !== stemKey ? (countsByKey.get(titleKey) ?? 0) : 0);
+		if (count > 0) {
+			result.set(item.id, count);
+		}
+	}
+	return result;
+}
+
+export function matchesChildVisibility(
+	item: Pick<MediaItem, "entryType" | "parentMedia">,
+	childFilter: ChildFilterMode | undefined,
+	hideChildrenFromLibrary: boolean
+): boolean {
+	const child = isChildEntry(item);
+	if (childFilter === "only") return child;
+	if (childFilter === "include") return true;
+	return hideChildrenFromLibrary ? !child : true;
 }
 
 /**
@@ -77,10 +215,14 @@ export function buildEpisodeDeltaPatch(
 	return patch;
 }
 
-export function extractAvailableFranchises(items: MediaItem[]): FranchiseOption[] {
+export function extractAvailableFranchises(
+	items: MediaItem[],
+	excludeChildren = false
+): FranchiseOption[] {
 	const map = new Map<string, { name: string; count: number; watched: number }>();
 
 	for (const item of items) {
+		if (excludeChildren && isChildEntry(item)) continue;
 		const raw = (item.franchise ?? "").trim();
 		if (!raw) continue;
 		const key = raw.toLowerCase();
@@ -102,14 +244,25 @@ export function extractAvailableFranchises(items: MediaItem[]): FranchiseOption[
 
 export function computeFranchiseSummary(
 	items: MediaItem[],
-	franchiseName: string
+	franchiseName: string,
+	excludeChildren = false
 ): FranchiseSummary | null {
 	const key = franchiseName.trim().toLowerCase();
 	if (!key) return null;
 
-	const matched = items.filter(
+	const allMatched = items.filter(
 		(item) => (item.franchise ?? "").trim().toLowerCase() === key
 	);
+	if (allMatched.length === 0) return null;
+
+	let childCount = 0;
+	for (const item of allMatched) {
+		if (isChildEntry(item)) childCount += 1;
+	}
+
+	const matched = excludeChildren
+		? allMatched.filter((item) => !isChildEntry(item))
+		: allMatched;
 	if (matched.length === 0) return null;
 
 	let watched = 0;
@@ -138,7 +291,7 @@ export function computeFranchiseSummary(
 	);
 
 	return {
-		name: matched[0].franchise ?? franchiseName,
+		name: allMatched[0].franchise ?? franchiseName,
 		total: matched.length,
 		watched,
 		watching,
@@ -146,6 +299,7 @@ export function computeFranchiseSummary(
 		completionPct: Math.round((watched / matched.length) * 100),
 		avgRating: ratingCount > 0 ? Math.round((ratingSum / ratingCount) * 10) / 10 : null,
 		totalRuntimeMin,
+		childCount,
 		chronological,
 	};
 }

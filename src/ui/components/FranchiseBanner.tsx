@@ -9,6 +9,8 @@ export interface FranchiseBannerProps {
 	summary: FranchiseSummary;
 	ratingDisplayMode: RatingDisplayMode;
 	currentSort: MediaSortKey;
+	includingChildren?: boolean;
+	onToggleIncludeChildren?: () => void;
 	onToggleChronological: () => void;
 	onClearFranchise: () => void;
 }
@@ -17,6 +19,8 @@ export const FranchiseBanner: React.FC<FranchiseBannerProps> = ({
 	summary,
 	ratingDisplayMode,
 	currentSort,
+	includingChildren = false,
+	onToggleIncludeChildren,
 	onToggleChronological,
 	onClearFranchise,
 }) => {
@@ -55,6 +59,19 @@ export const FranchiseBanner: React.FC<FranchiseBannerProps> = ({
 				</div>
 
 				<div className="cvh-franchise-banner-actions">
+					{summary.childCount > 0 && onToggleIncludeChildren && (
+						<button
+							type="button"
+							className={`cvh-btn-secondary cvh-btn-sm ${includingChildren ? "is-active-tool" : ""}`}
+							onClick={onToggleIncludeChildren}
+						>
+							{includingChildren
+								? t("hierarchy.hideChildrenBanner")
+								: t("hierarchy.showChildrenBanner", {
+										count: summary.childCount,
+									})}
+						</button>
+					)}
 					<button
 						type="button"
 						className={`cvh-btn-secondary cvh-btn-sm ${isChronological ? "is-active-tool" : ""}`}

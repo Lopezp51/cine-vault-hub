@@ -18,8 +18,10 @@ import { toggleMediaFavorite, updateMediaFrontmatter } from "../data/mediaWriter
 import { mediaItemToEditable } from "../data/normalize";
 import { getLocalTodayIso } from "../data/mediaNotebook";
 import {
+	buildChildCountMap,
 	buildEpisodeDeltaPatch,
 	computeFranchiseSummary,
+	isChildEntry,
 } from "../data/seriesTracker";
 import type { CuratedList } from "../data/curatedLists";
 import {
@@ -102,6 +104,7 @@ function areFiltersEqual(a: MediaFilterState, b: MediaFilterState): boolean {
 		a.onlyOwned === b.onlyOwned &&
 		a.onlyCinema === b.onlyCinema &&
 		a.onlyOwnedUnwatched === b.onlyOwnedUnwatched &&
+		(a.childFilter ?? "default") === (b.childFilter ?? "default") &&
 		a.sortBy === b.sortBy
 	);
 }
@@ -584,17 +587,35 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 		};
 	}, [app, settings, refreshIndex, refreshLists]);
 
+	const primaryItems = useMemo(
+		() =>
+			settings.hideChildrenFromLibrary
+				? items.filter((entry) => !isChildEntry(entry))
+				: items,
+		[items, settings.hideChildrenFromLibrary]
+	);
+
+	const childCountByParentId = useMemo(() => buildChildCountMap(items), [items]);
+
 	const filteredItems = useMemo(
-		() => filterAndSortMedia(items, filters),
-		[items, filters]
+		() =>
+			filterAndSortMedia(items, filters, {
+				hideChildrenFromLibrary: settings.hideChildrenFromLibrary,
+			}),
+		[items, filters, settings.hideChildrenFromLibrary]
 	);
 
 	const franchiseSummary = useMemo(
 		() =>
 			filters.franchise !== "all"
-				? computeFranchiseSummary(items, filters.franchise)
+				? computeFranchiseSummary(
+						items,
+						filters.franchise,
+						settings.hideChildrenFromLibrary &&
+							(filters.childFilter ?? "default") === "default"
+					)
 				: null,
-		[items, filters.franchise]
+		[items, filters.franchise, filters.childFilter, settings.hideChildrenFromLibrary]
 	);
 
 	const selectedItem = useMemo(
@@ -713,9 +734,9 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 							</button>
 						))}
 					</div>
-					{items.length > 0 && (
+					{primaryItems.length > 0 && (
 						<span className="cvh-badge">
-							{t("toolbar.totalItems", { count: items.length })}
+							{t("toolbar.totalItems", { count: primaryItems.length })}
 						</span>
 					)}
 				</div>
@@ -831,7 +852,7 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 				<main className="cvh-stage">
 					{activeTab === "showcase" ? (
 						<ShowcaseView
-							items={items}
+							items={primaryItems}
 							ratingDisplayMode={settings.ratingDisplayMode}
 							onSelectItem={handleSelectItem}
 							onExploreGenre={handleExploreGenre}
@@ -861,7 +882,7 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 						/>
 					) : activeTab === "analytics" ? (
 						<AnalyticsView
-							items={items}
+							items={primaryItems}
 							settings={settings}
 							onApplyLibraryFilter={handleApplyAnalyticsFilter}
 							onSelectItem={handleSelectItem}
@@ -874,6 +895,7 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 								allItems={items}
 								filteredCount={filteredItems.length}
 								filters={filters}
+								hideChildrenFromLibrary={settings.hideChildrenFromLibrary}
 								viewMode={viewMode}
 								ratingDisplayMode={settings.ratingDisplayMode}
 								onChangeFilters={handleChangeFilters}
@@ -885,6 +907,22 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 									summary={franchiseSummary}
 									ratingDisplayMode={settings.ratingDisplayMode}
 									currentSort={filters.sortBy}
+									includingChildren={
+										!settings.hideChildrenFromLibrary ||
+										filters.childFilter === "include"
+									}
+									onToggleIncludeChildren={
+										settings.hideChildrenFromLibrary
+											? () =>
+													handleChangeFilters({
+														...filters,
+														childFilter:
+															filters.childFilter === "include"
+																? "default"
+																: "include",
+													})
+											: undefined
+									}
 									onToggleChronological={() =>
 										handleChangeFilters({
 											...filters,
@@ -904,6 +942,7 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 							)}
 							<MediaGrid
 								items={filteredItems}
+								childCountByParentId={childCountByParentId}
 								viewMode={viewMode}
 								sizingMode={settings.cardSizingMode}
 								cardWidthPx={settings.cardWidthPx}

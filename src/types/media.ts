@@ -69,6 +69,21 @@ export const CINEMA_FORMATS: readonly string[] = [
 	"Drive-In",
 ] as const;
 
+export type MediaEntryType = "" | "season" | "ova" | "special" | "movie" | "part";
+
+export type ConcreteMediaEntryType = Exclude<MediaEntryType, "">;
+
+export const MEDIA_ENTRY_TYPES: readonly MediaEntryType[] = [
+	"",
+	"season",
+	"ova",
+	"special",
+	"movie",
+	"part",
+] as const;
+
+export type ChildFilterMode = "default" | "include" | "only";
+
 export type RatingDisplayMode = "stars" | "ten" | "both";
 
 export type ViewMode = "poster" | "wide" | "compact";
@@ -138,6 +153,11 @@ export interface MediaItem {
 	runtimeMin?: number;
 	franchise?: string;
 
+	// Parent ↔ Child hierarchy (Series ↔ Seasons / OVAs / Specials / Spin-off movies)
+	entryType?: ConcreteMediaEntryType;
+	parentMedia?: string;
+	seasonNumber?: number;
+
 	// Series / Anime progress
 	seasonsTotal?: number;
 	seasonsWatched?: number;
@@ -168,6 +188,9 @@ export interface MediaItem {
 	// External IDs & media
 	tmdbId?: number;
 	imdbId?: string;
+	malId?: number;
+	kitsuId?: number;
+	anilistId?: number;
 	letterboxdUri?: string;
 	poster?: string;
 	backdrop?: string;
@@ -197,6 +220,10 @@ export interface MediaEditableFields {
 	runtimeMin?: number;
 	franchise?: string;
 
+	entryType?: ConcreteMediaEntryType;
+	parentMedia?: string;
+	seasonNumber?: number;
+
 	seasonsTotal?: number;
 	seasonsWatched?: number;
 	episodesTotal?: number;
@@ -223,6 +250,9 @@ export interface MediaEditableFields {
 
 	tmdbId?: number;
 	imdbId?: string;
+	malId?: number;
+	kitsuId?: number;
+	anilistId?: number;
 	letterboxdUri?: string;
 	poster?: string;
 	backdrop?: string;
@@ -243,6 +273,7 @@ export interface CineVaultSettings {
 	modalBannerHeightPx: number;
 	cardBadges: CardBadgeVisibility;
 	settingsLayoutMode: SettingsLayoutMode;
+	hideChildrenFromLibrary: boolean;
 	organizeByDecade: boolean;
 	moviesFolder: string;
 	seriesFolder: string;
@@ -274,6 +305,7 @@ export const DEFAULT_SETTINGS: CineVaultSettings = {
 	modalBannerHeightPx: 220,
 	cardBadges: { ...DEFAULT_CARD_BADGES },
 	settingsLayoutMode: "tabs",
+	hideChildrenFromLibrary: true,
 	organizeByDecade: false,
 	moviesFolder: "Filmes",
 	seriesFolder: "Series",

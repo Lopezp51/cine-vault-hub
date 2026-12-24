@@ -1,5 +1,6 @@
 import type {
 	CineVaultSettings,
+	ConcreteMediaEntryType,
 	ConcreteMediaType,
 	MediaEditableFields,
 	MediaFormat,
@@ -110,6 +111,17 @@ export function normalizeWatchStatus(raw: unknown): WatchStatus {
 	if (["abandonado", "dropped"].includes(value)) return "Abandonado";
 	if (["biblioteca", "library", "owned"].includes(value)) return "Biblioteca";
 	return "Watchlist";
+}
+
+export function normalizeEntryType(raw: unknown): ConcreteMediaEntryType | undefined {
+	const value = (asString(raw) ?? "").toLowerCase();
+	if (!value) return undefined;
+	if (["season", "temporada", "s"].includes(value)) return "season";
+	if (["ova", "oad"].includes(value)) return "ova";
+	if (["special", "especial", "recap", "extra"].includes(value)) return "special";
+	if (["movie", "filme", "film", "filme_derivado", "spinoff_movie"].includes(value)) return "movie";
+	if (["part", "parte", "cour", "arc", "arco"].includes(value)) return "part";
+	return undefined;
 }
 
 export function normalizeMediaFormat(raw: unknown): MediaFormat | undefined {
@@ -239,6 +251,12 @@ export function normalizeMediaItem(
 			?.replace(/[:\-–—\s]+$/, "")
 			.trim() || undefined,
 
+		entryType: normalizeEntryType(firstDefined(fm, ["entry_type", "tipo_entrada"])),
+		parentMedia: asString(
+			firstDefined(fm, ["parent_media", "parent_series", "obra_base", "serie_base"])
+		),
+		seasonNumber: asNumber(firstDefined(fm, ["season_number", "temporada_numero"])),
+
 		seasonsTotal: asNumber(firstDefined(fm, ["seasons_total", "temporadas_total"])),
 		seasonsWatched: asNumber(firstDefined(fm, ["seasons_watched", "temporadas_assistidas"])),
 		episodesTotal: asNumber(firstDefined(fm, ["episodes_total", "episodios_total"])),
@@ -267,6 +285,9 @@ export function normalizeMediaItem(
 
 		tmdbId: asNumber(firstDefined(fm, ["tmdb_id", "tmdbId"])),
 		imdbId: asString(firstDefined(fm, ["imdb_id", "imdbId"])),
+		malId: asNumber(firstDefined(fm, ["mal_id", "malId"])),
+		kitsuId: asNumber(firstDefined(fm, ["kitsu_id", "kitsuId"])),
+		anilistId: asNumber(firstDefined(fm, ["anilist_id", "anilistId"])),
 		letterboxdUri: asString(firstDefined(fm, ["letterboxd_uri", "letterboxd_url"])),
 		poster,
 		backdrop,
@@ -346,6 +367,10 @@ export function mediaItemToEditable(item: MediaItem): MediaEditableFields {
 		runtimeMin: item.runtimeMin,
 		franchise: item.franchise,
 
+		entryType: item.entryType,
+		parentMedia: item.parentMedia,
+		seasonNumber: item.seasonNumber,
+
 		seasonsTotal: item.seasonsTotal,
 		seasonsWatched: item.seasonsWatched,
 		episodesTotal: item.episodesTotal,
@@ -371,6 +396,9 @@ export function mediaItemToEditable(item: MediaItem): MediaEditableFields {
 
 		tmdbId: item.tmdbId,
 		imdbId: item.imdbId,
+		malId: item.malId,
+		kitsuId: item.kitsuId,
+		anilistId: item.anilistId,
 		letterboxdUri: item.letterboxdUri,
 		poster: item.poster,
 		backdrop: item.backdrop,
@@ -455,6 +483,14 @@ export function applyEditableFieldsToFrontmatter(
 	setOrDelete("runtime_min", cleanNum(fields.runtimeMin), ["duracao_min", "runtime"]);
 	setOrDelete("franchise", cleanString(fields.franchise), ["franquia", "collection", "saga"]);
 
+	setOrDelete("entry_type", fields.entryType, ["tipo_entrada"]);
+	setOrDelete("parent_media", cleanString(fields.parentMedia), [
+		"parent_series",
+		"obra_base",
+		"serie_base",
+	]);
+	setOrDelete("season_number", cleanNum(fields.seasonNumber), ["temporada_numero"]);
+
 	setOrDelete("seasons_total", cleanNum(fields.seasonsTotal), ["temporadas_total"]);
 	setOrDelete("seasons_watched", cleanNum(fields.seasonsWatched), ["temporadas_assistidas"]);
 	setOrDelete("episodes_total", cleanNum(fields.episodesTotal), ["episodios_total"]);
@@ -527,6 +563,9 @@ export function applyEditableFieldsToFrontmatter(
 
 	setOrDelete("tmdb_id", cleanNum(fields.tmdbId), ["tmdbId"]);
 	setOrDelete("imdb_id", cleanString(fields.imdbId), ["imdbId"]);
+	setOrDelete("mal_id", cleanNum(fields.malId), ["malId"]);
+	setOrDelete("kitsu_id", cleanNum(fields.kitsuId), ["kitsuId"]);
+	setOrDelete("anilist_id", cleanNum(fields.anilistId), ["anilistId"]);
 	setOrDelete("letterboxd_uri", cleanString(fields.letterboxdUri), ["letterboxd_url"]);
 	setOrDelete("poster", cleanString(fields.poster), ["capa", "cover"]);
 	setOrDelete("backdrop", cleanString(fields.backdrop), ["banner"]);
