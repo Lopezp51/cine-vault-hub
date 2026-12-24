@@ -123,6 +123,27 @@ function formatShortDate(ms: number, locale: "pt-BR" | "en"): string {
 	}
 }
 
+function formatIsoDate(iso: string | undefined, locale: "pt-BR" | "en"): string {
+	if (!iso) return "—";
+	const clean = iso.trim();
+	const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(clean);
+	if (!match) return clean;
+	const year = Number(match[1]);
+	const month = Number(match[2]);
+	const day = Number(match[3]);
+	const localDate = new Date(year, month - 1, day);
+	if (Number.isNaN(localDate.getTime())) return clean;
+	try {
+		return new Intl.DateTimeFormat(locale === "pt-BR" ? "pt-BR" : "en-US", {
+			day: "2-digit",
+			month: "short",
+			year: "numeric",
+		}).format(localDate);
+	} catch {
+		return clean;
+	}
+}
+
 export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 	app,
 	item,
@@ -1136,8 +1157,11 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 													<span className="cvh-panel-kicker">
 														{t("detail.field.firstWatched")}
 													</span>
-													<span className="cvh-meta-val">
-														{draft.firstWatched}
+													<span
+														className="cvh-meta-val"
+														title={draft.firstWatched}
+													>
+														{formatIsoDate(draft.firstWatched, locale)}
 													</span>
 												</div>
 											)}
@@ -1146,8 +1170,11 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 													<span className="cvh-panel-kicker">
 														{t("detail.field.lastWatched")}
 													</span>
-													<span className="cvh-meta-val">
-														{draft.lastWatched}
+													<span
+														className="cvh-meta-val"
+														title={draft.lastWatched}
+													>
+														{formatIsoDate(draft.lastWatched, locale)}
 													</span>
 												</div>
 											)}
@@ -1316,8 +1343,11 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 														key={`${entry.date}-${idx}`}
 														className="cvh-mini-watchlog-row"
 													>
-														<span className="cvh-mini-watchlog-date">
-															{entry.date}
+														<span
+															className="cvh-mini-watchlog-date"
+															title={entry.date}
+														>
+															{formatIsoDate(entry.date, locale)}
 														</span>
 														{entry.rewatch && (
 															<span className="cvh-pill cvh-pill-rewatch">
@@ -1536,8 +1566,11 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 													<span className="cvh-meta-label">
 														{t("detail.field.purchaseDate")}
 													</span>
-													<span className="cvh-meta-val">
-														{item.purchaseDate}
+													<span
+														className="cvh-meta-val"
+														title={item.purchaseDate}
+													>
+														{formatIsoDate(item.purchaseDate, locale)}
 													</span>
 												</div>
 											)}
