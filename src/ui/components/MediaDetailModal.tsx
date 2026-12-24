@@ -51,6 +51,7 @@ import {
 	LayersIcon,
 	ListIcon,
 	MediaTypeIcon,
+	NetworkIcon,
 	NotebookIcon,
 	PlusIcon,
 	RefreshIcon,
@@ -77,6 +78,7 @@ export interface MediaDetailModalProps {
 	onPatchItem?: (filePath: string, patch: Partial<MediaEditableFields>) => void;
 	onSelectItem: (next: MediaItem) => void;
 	onExploreFranchise?: (franchise: string) => void;
+	onExploreConnections?: (item: MediaItem) => void;
 	onListsChanged?: () => Promise<void>;
 }
 
@@ -159,6 +161,7 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 	onPatchItem,
 	onSelectItem,
 	onExploreFranchise,
+	onExploreConnections,
 	onListsChanged,
 }) => {
 	const { t, locale, formatMoney, mediaTypeLabel, statusLabel } = useI18n();
@@ -546,6 +549,16 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 						</div>
 
 						<div className="cvh-studio-actions">
+							{onExploreConnections && !isEditing && (
+								<button
+									type="button"
+									className="cvh-btn-secondary cvh-btn-sm"
+									onClick={() => onExploreConnections(item)}
+								>
+									<NetworkIcon size={13} />
+									<span>{t("connections.detailButton")}</span>
+								</button>
+							)}
 							{hasTmdbKey && !isEditing && (
 								<>
 									<button

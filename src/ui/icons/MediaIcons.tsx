@@ -460,3 +460,14 @@ export const ImageIcon: React.FC<IconProps> = ({ size = 14, className }) => (
 		<polyline points="21 15 16 10 5 20" />
 	</svg>
 );
+
+export const NetworkIcon: React.FC<IconProps> = ({ size = 14, className }) => (
+	<svg {...baseSvgProps(size, className)}>
+		<circle cx="12" cy="5" r="2.5" />
+		<circle cx="5" cy="18" r="2.5" />
+		<circle cx="19" cy="18" r="2.5" />
+		<line x1="10.6" y1="7.1" x2="6.3" y2="15.8" />
+		<line x1="13.4" y1="7.1" x2="17.7" y2="15.8" />
+		<line x1="7.5" y1="18" x2="16.5" y2="18" />
+	</svg>
+);
