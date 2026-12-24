@@ -25,8 +25,11 @@ export interface I18nContextValue {
 	isPt: boolean;
 	t: (key: TranslationKey, params?: TranslationParams) => string;
 	formatCurrency: (value: number) => string;
+	formatMoney: (value: number) => string;
 	getMediaTypeLabel: (id: MediaTypeId) => string;
+	mediaTypeLabel: (id: MediaTypeId) => string;
 	getWatchStatusLabel: (status: WatchStatus | string) => string;
+	statusLabel: (status: WatchStatus | string) => string;
 	getMediaFormatLabel: (format: MediaFormat | string) => string;
 }
 
@@ -34,15 +37,21 @@ function buildContextValue(
 	locale: ResolvedLocale,
 	currency: ResolvedCurrency
 ): I18nContextValue {
+	const fmtMoney = (val: number) => formatCurrency(val, currency, locale);
+	const fmtType = (id: MediaTypeId) => getMediaTypeLabel(id, locale);
+	const fmtStatus = (s: WatchStatus | string) => getWatchStatusLabel(s, locale);
 	return {
 		locale,
 		currency,
 		currencySymbol: getCurrencySymbol(currency),
 		isPt: locale === "pt-BR",
 		t: (key, params) => t(key, params, locale),
-		formatCurrency: (val) => formatCurrency(val, currency, locale),
-		getMediaTypeLabel: (id) => getMediaTypeLabel(id, locale),
-		getWatchStatusLabel: (s) => getWatchStatusLabel(s, locale),
+		formatCurrency: fmtMoney,
+		formatMoney: fmtMoney,
+		getMediaTypeLabel: fmtType,
+		mediaTypeLabel: fmtType,
+		getWatchStatusLabel: fmtStatus,
+		statusLabel: fmtStatus,
 		getMediaFormatLabel: (f) => getMediaFormatLabel(f, locale),
 	};
 }

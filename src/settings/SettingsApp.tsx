@@ -1,150 +1,164 @@
-import React, { useState } from "react";
-import type { CineVaultSettings, RatingDisplayMode } from "../types/media";
-import type { CurrencyPreference, LanguagePreference } from "../i18n/types";
+import React, { useMemo, useState } from "react";
+import type { App } from "obsidian";
+import type {
+	CineVaultSettings,
+	MediaItem,
+	SettingsLayoutMode,
+} from "../types/media";
 import { I18nProvider, useI18n } from "../i18n/react";
+import { GeneralTab } from "./tabs/GeneralTab";
+import { CardsTab } from "./tabs/CardsTab";
+import { LibraryTab } from "./tabs/LibraryTab";
+import { IntegrationsTab } from "./tabs/IntegrationsTab";
+import { DataTab } from "./tabs/DataTab";
+import { AboutTab } from "./tabs/AboutTab";
+
+type SettingsTabId = "general" | "cards" | "library" | "integrations" | "data" | "about";
 
 export interface SettingsAppProps {
+	app: App;
 	initialSettings: CineVaultSettings;
+	indexedItems: MediaItem[];
+	pluginVersion: string;
 	systemLanguage?: string;
 	onChange: (next: CineVaultSettings) => Promise<void>;
 }
 
+const SETTINGS_TABS: SettingsTabId[] = [
+	"general",
+	"cards",
+	"library",
+	"integrations",
+	"data",
+	"about",
+];
+
 const SettingsInner: React.FC<{
+	app: App;
 	settings: CineVaultSettings;
+	indexedItems: MediaItem[];
+	pluginVersion: string;
 	update: <K extends keyof CineVaultSettings>(key: K, value: CineVaultSettings[K]) => void;
-}> = ({ settings, update }) => {
+	replaceAll: (next: CineVaultSettings) => void;
+}> = ({ app, settings, indexedItems, pluginVersion, update, replaceAll }) => {
 	const { t } = useI18n();
+	const [activeTab, setActiveTab] = useState<SettingsTabId>("general");
+
+	const sampleItem = useMemo(() => {
+		const withPoster = indexedItems.find((i) => Boolean(i.posterUrl));
+		return withPoster ?? indexedItems[0];
+	}, [indexedItems]);
+
+	const layoutMode: SettingsLayoutMode = settings.settingsLayoutMode;
+
+	const renderTabContent = (tabId: SettingsTabId): React.ReactNode => {
+		switch (tabId) {
+			case "general":
+				return <GeneralTab settings={settings} update={update} />;
+			case "cards":
+				return (
+					<CardsTab
+						settings={settings}
+						sampleItem={sampleItem}
+						update={update}
+					/>
+				);
+			case "library":
+				return <LibraryTab settings={settings} update={update} />;
+			case "integrations":
+				return <IntegrationsTab settings={settings} update={update} />;
+			case "data":
+				return (
+					<DataTab
+						app={app}
+						settings={settings}
+						items={indexedItems}
+						update={update}
+						onReplaceSettings={replaceAll}
+					/>
+				);
+			case "about":
+				return (
+					<AboutTab
+						version={pluginVersion}
+						indexedCount={indexedItems.length}
+					/>
+				);
+		}
+	};
 
 	return (
 		<div className="cvh-settings">
-			<h2 className="cvh-settings-title">{t("settings.title")}</h2>
-
-			<section className="cvh-settings-section">
-				<h3>{t("settings.section.general")}</h3>
-
-				<div className="cvh-setting-row">
-					<div className="cvh-setting-info">
-						<div className="cvh-setting-name">{t("settings.language")}</div>
-						<div className="cvh-setting-desc">{t("settings.language.desc")}</div>
-					</div>
-					<select
-						className="dropdown"
-						value={settings.language}
-						onChange={(e) => update("language", e.target.value as LanguagePreference)}
+			<div className="cvh-settings-header">
+				<h2 className="cvh-settings-title">{t("settings.title")}</h2>
+				<div className="cvh-segmented-sm" role="group">
+					<button
+						type="button"
+						className={`cvh-seg-btn ${layoutMode === "tabs" ? "is-active" : ""}`}
+						onClick={() => update("settingsLayoutMode", "tabs")}
 					>
-						<option value="auto">{t("settings.language.auto")}</option>
-						<option value="pt-BR">Português (BR)</option>
-						<option value="en">English</option>
-					</select>
-				</div>
-
-				<div className="cvh-setting-row">
-					<div className="cvh-setting-info">
-						<div className="cvh-setting-name">{t("settings.currency")}</div>
-						<div className="cvh-setting-desc">{t("settings.currency.desc")}</div>
-					</div>
-					<select
-						className="dropdown"
-						value={settings.currency}
-						onChange={(e) => update("currency", e.target.value as CurrencyPreference)}
+						{t("settings.layout.tabs")}
+					</button>
+					<button
+						type="button"
+						className={`cvh-seg-btn ${layoutMode === "list" ? "is-active" : ""}`}
+						onClick={() => update("settingsLayoutMode", "list")}
 					>
-						<option value="auto">{t("settings.currency.auto")}</option>
-						<option value="BRL">BRL (R$)</option>
-						<option value="USD">USD ($)</option>
-						<option value="EUR">EUR (€)</option>
-					</select>
+						{t("settings.layout.list")}
+					</button>
 				</div>
+			</div>
 
-				<div className="cvh-setting-row">
-					<div className="cvh-setting-info">
-						<div className="cvh-setting-name">{t("settings.ratingMode")}</div>
-						<div className="cvh-setting-desc">{t("settings.ratingMode.desc")}</div>
+			{layoutMode === "tabs" ? (
+				<>
+					<div className="cvh-settings-tabs" role="tablist">
+						{SETTINGS_TABS.map((tabId) => (
+							<button
+								key={tabId}
+								type="button"
+								role="tab"
+								aria-selected={activeTab === tabId}
+								className={`cvh-settings-tab-btn ${activeTab === tabId ? "is-active" : ""}`}
+								onClick={() => setActiveTab(tabId)}
+							>
+								{t(`settings.tab.${tabId}`)}
+							</button>
+						))}
 					</div>
-					<select
-						className="dropdown"
-						value={settings.ratingDisplayMode}
-						onChange={(e) =>
-							update("ratingDisplayMode", e.target.value as RatingDisplayMode)
-						}
-					>
-						<option value="stars">{t("settings.ratingMode.stars")}</option>
-						<option value="ten">{t("settings.ratingMode.ten")}</option>
-						<option value="both">{t("settings.ratingMode.both")}</option>
-					</select>
+					<div className="cvh-settings-panel">{renderTabContent(activeTab)}</div>
+				</>
+			) : (
+				<div className="cvh-settings-stack">
+					{SETTINGS_TABS.map((tabId) => (
+						<div key={tabId}>{renderTabContent(tabId)}</div>
+					))}
 				</div>
-
-				<div className="cvh-setting-row">
-					<div className="cvh-setting-info">
-						<div className="cvh-setting-name">{t("settings.dynamicTheme")}</div>
-						<div className="cvh-setting-desc">{t("settings.dynamicTheme.desc")}</div>
-					</div>
-					<input
-						type="checkbox"
-						checked={settings.dynamicThemeEnabled}
-						onChange={(e) => update("dynamicThemeEnabled", e.target.checked)}
-					/>
-				</div>
-			</section>
-
-			<section className="cvh-settings-section">
-				<h3>{t("settings.section.folders")}</h3>
-
-				{(
-					[
-						["moviesFolder", "settings.moviesFolder"],
-						["seriesFolder", "settings.seriesFolder"],
-						["animeFolder", "settings.animeFolder"],
-						["listsFolder", "settings.listsFolder"],
-						["assetsFolder", "settings.assetsFolder"],
-					] as const
-				).map(([field, labelKey]) => (
-					<div key={field} className="cvh-setting-row">
-						<div className="cvh-setting-info">
-							<div className="cvh-setting-name">{t(labelKey)}</div>
-						</div>
-						<input
-							type="text"
-							value={settings[field]}
-							onChange={(e) => update(field, e.target.value)}
-						/>
-					</div>
-				))}
-			</section>
-
-			<section className="cvh-settings-section">
-				<h3>{t("settings.section.integrations")}</h3>
-
-				<div className="cvh-setting-row">
-					<div className="cvh-setting-info">
-						<div className="cvh-setting-name">{t("settings.tmdbApiKey")}</div>
-						<div className="cvh-setting-desc">{t("settings.tmdbApiKey.desc")}</div>
-					</div>
-					<input
-						type="password"
-						value={settings.tmdbApiKey}
-						placeholder={t("settings.tmdbApiKey.placeholder")}
-						onChange={(e) => update("tmdbApiKey", e.target.value)}
-					/>
-				</div>
-			</section>
+			)}
 		</div>
 	);
 };
 
 export const SettingsApp: React.FC<SettingsAppProps> = ({
+	app,
 	initialSettings,
+	indexedItems,
+	pluginVersion,
 	systemLanguage,
 	onChange,
 }) => {
 	const [settings, setSettings] = useState<CineVaultSettings>(initialSettings);
+
+	const replaceAll = (next: CineVaultSettings): void => {
+		setSettings(next);
+		void onChange(next);
+	};
 
 	const update = <K extends keyof CineVaultSettings>(
 		key: K,
 		value: CineVaultSettings[K]
 	): void => {
 		const next: CineVaultSettings = { ...settings, [key]: value };
-		setSettings(next);
-		void onChange(next);
+		replaceAll(next);
 	};
 
 	return (
@@ -153,7 +167,14 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
 			currency={settings.currency}
 			systemLanguage={systemLanguage}
 		>
-			<SettingsInner settings={settings} update={update} />
+			<SettingsInner
+				app={app}
+				settings={settings}
+				indexedItems={indexedItems}
+				pluginVersion={pluginVersion}
+				update={update}
+				replaceAll={replaceAll}
+			/>
 		</I18nProvider>
 	);
 };

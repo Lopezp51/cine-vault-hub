@@ -60,3 +60,25 @@ export function formatRating(
 	if (mode === "stars") return starLabel;
 	return `${formatStarGlyphs(safe)} · ${tenLabel}`;
 }
+
+/**
+ * Formats an average canonical 0..10 rating with configurable decimal precision (without snapping to 0.5).
+ */
+export function formatAverageRating(
+	avgTen: number | undefined | null,
+	mode: RatingDisplayMode = "stars",
+	decimals = 1
+): string {
+	if (typeof avgTen !== "number" || !Number.isFinite(avgTen) || avgTen <= 0) return "—";
+	const safeDecimals = Math.max(0, Math.min(2, Math.round(decimals)));
+	const factor = 10 ** safeDecimals;
+	const clampedTen = Math.min(10, Math.max(0, avgTen));
+	const avgStars = Math.round((clampedTen / 2) * factor) / factor;
+	const tenFixed = Math.round(clampedTen * factor) / factor;
+	const starText = `★ ${avgStars.toFixed(safeDecimals)}`;
+	const tenText = `${tenFixed.toFixed(safeDecimals)}/10`;
+
+	if (mode === "ten") return tenText;
+	if (mode === "stars") return starText;
+	return `${starText} · ${tenText}`;
+}

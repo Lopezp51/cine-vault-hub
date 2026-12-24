@@ -1,7 +1,7 @@
 {
 	"id": "cine-vault-hub",
 	"name": "Cine Vault Hub",
-	"version": "0.1.0",
+	"version": "1.0.0",
 	"minAppVersion": "1.7.0",
 	"description": "Markdown-first visual hub for movies, TV shows, and anime in Obsidian with Letterboxd import, Watch Diary, Series Tracker, Physical Media spending, Curated Lists, Annual Wrapped, and optional TMDB API integration.",
 	"author": "Pedro Lopes",
