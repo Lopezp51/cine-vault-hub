@@ -4,9 +4,11 @@ import { isEpisodicType } from "../types/media";
 import {
 	detectTmdbAuthMode,
 	normalizeTmdbDetails,
+	normalizeTmdbImages,
 	normalizeTmdbSearchResults,
 	pickBestTmdbMatch,
 	type TmdbAuthMode,
+	type TmdbImagesResponse,
 	type TmdbMediaKind,
 	type TmdbNormalizedDetails,
 	type TmdbSearchResult,
@@ -231,4 +233,29 @@ export async function findAndFetchTmdbForItem(
 	if (!best) return null;
 
 	return fetchTmdbDetails(best.tmdbId, best.mediaKind, settings);
+}
+
+/**
+ * Fetches all available posters and backdrops for a TMDB movie or TV entry
+ * across all languages (including textless `iso_639_1: null` images).
+ * Automatically falls back to the alternate kind (`movie` <-> `tv`) if the ID
+ * fails on the initially guessed kind.
+ */
+export async function fetchTmdbImages(
+	tmdbId: number,
+	mediaKind: TmdbMediaKind,
+	settings: CineVaultSettings
+): Promise<TmdbImagesResponse> {
+	try {
+		const raw = await tmdbGetJson(`/${mediaKind}/${tmdbId}/images`, settings.tmdbApiKey);
+		return normalizeTmdbImages(tmdbId, mediaKind, raw);
+	} catch (firstErr) {
+		const altKind: TmdbMediaKind = mediaKind === "movie" ? "tv" : "movie";
+		try {
+			const rawAlt = await tmdbGetJson(`/${altKind}/${tmdbId}/images`, settings.tmdbApiKey);
+			return normalizeTmdbImages(tmdbId, altKind, rawAlt);
+		} catch {
+			throw firstErr;
+		}
+	}
 }
