@@ -22,6 +22,7 @@ export class CineVaultSettingsTab extends PluginSettingTab {
 		this.root = createRoot(containerEl);
 		this.root.render(
 			React.createElement(SettingsApp, {
+				app: this.app,
 				initialSettings: this.plugin.settings,
 				indexedItems,
 				pluginVersion: this.plugin.manifest.version,

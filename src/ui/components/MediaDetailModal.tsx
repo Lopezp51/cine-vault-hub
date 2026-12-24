@@ -27,6 +27,7 @@ import {
 import {
 	deleteMediaNote,
 	openMediaNoteInObsidian,
+	openObsidianLocalGraphForNote,
 	saveCuratedListNote,
 	updateMediaFrontmatter,
 } from "../../data/mediaWriter";
@@ -78,7 +79,6 @@ export interface MediaDetailModalProps {
 	onPatchItem?: (filePath: string, patch: Partial<MediaEditableFields>) => void;
 	onSelectItem: (next: MediaItem) => void;
 	onExploreFranchise?: (franchise: string) => void;
-	onExploreConnections?: (item: MediaItem) => void;
 	onListsChanged?: () => Promise<void>;
 }
 
@@ -161,7 +161,6 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 	onPatchItem,
 	onSelectItem,
 	onExploreFranchise,
-	onExploreConnections,
 	onListsChanged,
 }) => {
 	const { t, locale, formatMoney, mediaTypeLabel, statusLabel } = useI18n();
@@ -549,14 +548,17 @@ export const MediaDetailModal: React.FC<MediaDetailModalProps> = ({
 						</div>
 
 						<div className="cvh-studio-actions">
-							{onExploreConnections && !isEditing && (
+							{!isEditing && (
 								<button
 									type="button"
 									className="cvh-btn-secondary cvh-btn-sm"
-									onClick={() => onExploreConnections(item)}
+									onClick={() => {
+										onClose();
+										void openObsidianLocalGraphForNote(app, item.filePath);
+									}}
 								>
 									<NetworkIcon size={13} />
-									<span>{t("connections.detailButton")}</span>
+									<span>{t("graph.detailButton")}</span>
 								</button>
 							)}
 							{hasTmdbKey && !isEditing && (

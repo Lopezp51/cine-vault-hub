@@ -1,5 +1,5 @@
 import React, { useRef, useState } from "react";
-import { Notice } from "obsidian";
+import { App, Notice } from "obsidian";
 import { DEFAULT_SETTINGS, type CineVaultSettings, type MediaItem } from "../../types/media";
 import {
 	exportCollectionToCsv,
@@ -7,12 +7,18 @@ import {
 	parseSettingsBackup,
 	sanitizeSettingsForBackup,
 } from "../../data/settingsHelpers";
+import {
+	openObsidianGlobalGraph,
+	syncObsidianGraphHubs,
+} from "../../data/mediaWriter";
 import { useI18n } from "../../i18n/react";
-import { SettingCard } from "../components/SettingsPrimitives";
+import { SettingCard, SettingRow } from "../components/SettingsPrimitives";
 
 export interface DataTabProps {
+	app: App;
 	settings: CineVaultSettings;
 	items: MediaItem[];
+	update: <K extends keyof CineVaultSettings>(key: K, value: CineVaultSettings[K]) => void;
 	onReplaceSettings: (next: CineVaultSettings) => void;
 }
 
@@ -28,10 +34,36 @@ function triggerDownload(filename: string, content: string, mimeType: string): v
 	URL.revokeObjectURL(url);
 }
 
-export const DataTab: React.FC<DataTabProps> = ({ settings, items, onReplaceSettings }) => {
-	const { t } = useI18n();
+export const DataTab: React.FC<DataTabProps> = ({
+	app,
+	settings,
+	items,
+	update,
+	onReplaceSettings,
+}) => {
+	const { t, locale } = useI18n();
 	const fileInputRef = useRef<HTMLInputElement | null>(null);
 	const [confirmingReset, setConfirmingReset] = useState(false);
+	const [syncingGraph, setSyncingGraph] = useState(false);
+
+	const handleSyncGraph = async (): Promise<void> => {
+		if (syncingGraph) return;
+		setSyncingGraph(true);
+		try {
+			const res = await syncObsidianGraphHubs(app, items, settings, locale, true);
+			new Notice(
+				t("graph.syncedNotice", {
+					genres: res.genres,
+					franchises: res.franchises,
+					directors: res.directors,
+					created: res.created,
+					updated: res.updated,
+				})
+			);
+		} finally {
+			setSyncingGraph(false);
+		}
+	};
 
 	const handleExportJson = (): void => {
 		const date = new Date().toISOString().slice(0, 10);
@@ -91,6 +123,72 @@ export const DataTab: React.FC<DataTabProps> = ({ settings, items, onReplaceSett
 
 	return (
 		<div className="cvh-settings-stack">
+			<SettingCard title={t("graph.settingsTitle")}>
+				<p className="cvh-setting-desc">{t("graph.settingsDesc")}</p>
+				<SettingRow
+					name={t("graph.folder")}
+					desc={t("graph.folderDesc")}
+					control={
+						<input
+							type="text"
+							className="cvh-input"
+							value={settings.graphHubsFolder}
+							onChange={(e) => update("graphHubsFolder", e.target.value)}
+						/>
+					}
+				/>
+				<SettingRow
+					name={t("graph.syncGenres")}
+					desc={t("graph.syncGenresDesc")}
+					control={
+						<input
+							type="checkbox"
+							checked={settings.graphSyncGenres}
+							onChange={(e) => update("graphSyncGenres", e.target.checked)}
+						/>
+					}
+				/>
+				<SettingRow
+					name={t("graph.syncFranchises")}
+					desc={t("graph.syncFranchisesDesc")}
+					control={
+						<input
+							type="checkbox"
+							checked={settings.graphSyncFranchises}
+							onChange={(e) => update("graphSyncFranchises", e.target.checked)}
+						/>
+					}
+				/>
+				<SettingRow
+					name={t("graph.syncDirectors")}
+					desc={t("graph.syncDirectorsDesc")}
+					control={
+						<input
+							type="checkbox"
+							checked={settings.graphSyncDirectors}
+							onChange={(e) => update("graphSyncDirectors", e.target.checked)}
+						/>
+					}
+				/>
+				<div className="cvh-btn-row">
+					<button
+						type="button"
+						className="cvh-btn-primary"
+						disabled={syncingGraph}
+						onClick={() => void handleSyncGraph()}
+					>
+						{syncingGraph ? t("graph.syncing") : t("graph.syncButton")}
+					</button>
+					<button
+						type="button"
+						className="cvh-btn-secondary"
+						onClick={() => openObsidianGlobalGraph(app)}
+					>
+						{t("graph.openButton")}
+					</button>
+				</div>
+			</SettingCard>
+
 			<SettingCard title={t("settings.exportTitle")}>
 				<p className="cvh-setting-desc">{t("settings.exportDesc")}</p>
 				<div className="cvh-btn-row">
