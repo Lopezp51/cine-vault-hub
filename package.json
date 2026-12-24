@@ -1,6 +1,6 @@
 {
 	"name": "cine-vault-hub",
-	"version": "0.4.6",
+	"version": "0.4.7",
 	"description": "Markdown-first visual hub for movies, TV shows, and anime in Obsidian with Letterboxd import, Watch Diary, Series Tracker, Physical Media spending, Curated Lists, Annual Wrapped, and optional TMDB API integration.",
 	"main": "main.js",
 	"scripts": {

@@ -22,7 +22,7 @@
   - [x] Retrospectiva Anual (Wrapped) exportável para `.md`
   - [x] Analytics v2 (4 abas clicáveis)
   - [x] Opção de marcar **No Cinema** (ex.: sessão vista no cinema / IMAX / sala) nas obras e no Diário, com badge dedicado e contagem de idas ao cinema
-- [ ] **Revisão Final — Polimento de Telas & Gráfico de Conexões (`v1.0.0`)**
+- [x] **Revisão Final — Polimento de Telas & Gráfico de Conexões (`v1.0.0`)**
   - [x] **Analytics v2** (escopo Assistidos/Acervo, histograma 10 barras `½★–5★`, décadas/25 anos, Top Elenco + mini-pôsteres, Marcos e CSS blindado)
   - [x] **Retrospectiva Anual / Wrapped v2** (média decimal + delta histórico, ingresso largo *Na Telona*, 12 meses alinhados, Abertura & Fechamento, 10 barras e Recordes 3×2)
   - [x] **Vitrine (Home)** — revisão visual (Hero cinematográfico, *Em Andamento*, *Pódio Top 5*, painel duplo e descoberta)
@@ -33,4 +33,9 @@
   - [x] **Ficha Studio (`MediaDetailModal`)** — revisão final de alinhamento e UX
   - [x] **Seletor de Capas e Banners (TMDB Images)** — manter o download padrão ao criar a nota e permitir trocar pôster (`poster`) e banner (`backdrop`) depois pela Ficha Studio via `/{movie|tv}/{id}/images` (filtros de idioma/sem texto, preview em grade e substituição segura no vault)
   - [x] **Pente fino nos Modais Auxiliares & Configurações** — revisão rápida de `AddMediaModal`, `LetterboxdImportModal`, `TmdbSyncPopover` e aba de Configurações (`SettingsTab`), além de opção segura de excluir nota (lixeira) ao editar na Ficha Studio
-  - [ ] Evoluir o **Gráfico das Conexões** (substituir/aprimorar a visualização simples atual por um grafo rico de conexões entre obras, franquias, diretores e elenco)
+  - [x] Evoluir o **Gráfico das Conexões** (aba dedicada `Conexões` em Canvas 2D HiDPI com camadas ligáveis para Franquias, Diretores, Elenco, Listas e Gêneros, filtros rápidos, busca com voo de câmera, inspetor lateral retrátil, Modo Foco 1–2 saltos e atalho direto na Ficha Studio)
+
+## Pós-`v1.0.0` — Evoluções Futuras (Backlog)
+- [ ] **Gráfico das Conexões — Caminho mais curto ("6 Graus"):** escolher Obra/Pessoa A → B e iluminar a ponte mais curta ligando os dois no acervo
+- [ ] **Gráfico das Conexões — Mini-pôsteres nos nós:** renderizar pôsteres circulares dentro dos nós de obra ao aproximar o zoom ou selecionar
+- [ ] **Gráfico das Conexões — Preset padrão configurável:** permitir salvar/escolher camadas iniciais preferidas (ex.: Franquias + Diretores + Elenco 3+ já ligados ao abrir)
