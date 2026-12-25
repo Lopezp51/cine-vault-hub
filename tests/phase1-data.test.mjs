@@ -167,6 +167,10 @@ test("filterAndSort builds 2-level Dock (Type -> Streaming/Format) and sorts acc
 		sortBy: "rewatches",
 	});
 	assert.equal(byRewatches[0].title, "Duna");
+
+	assert.equal(DEFAULT_FILTER_STATE.sortBy, "last_watched");
+	const byDefaultSort = filterAndSortMedia(items, DEFAULT_FILTER_STATE);
+	assert.equal(byDefaultSort[0].title, "Duna");
 });
 
 test("showcase builds deduplicated Hero, In Progress, Podium Top 5 modes, Dual Panel and Watchlist picker", async () => {

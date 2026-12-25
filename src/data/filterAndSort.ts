@@ -62,7 +62,7 @@ export const DEFAULT_FILTER_STATE: MediaFilterState = {
 	minRating: 0,
 	exactRating: null,
 	searchQuery: "",
-	sortBy: "recent",
+	sortBy: "last_watched",
 };
 
 export function hasActiveFilters(state: MediaFilterState): boolean {
