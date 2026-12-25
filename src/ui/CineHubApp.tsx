@@ -153,6 +153,7 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 		undefined
 	);
 	const [showTmdbPopover, setShowTmdbPopover] = useState<boolean>(false);
+	const [scrollResetNonce, setScrollResetNonce] = useState<number>(0);
 
 	const currentSnap = currentNavState(navHistory);
 	const activeTab = currentSnap.tab;
@@ -189,6 +190,7 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 					areSnapshotsEqual
 				);
 			});
+			setScrollResetNonce((n) => n + 1);
 		},
 		[]
 	);
@@ -276,6 +278,7 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 				selectedItemId: null,
 				selectedListId: null,
 			});
+			setScrollResetNonce((n) => n + 1);
 		},
 		[navigateTo]
 	);
@@ -288,6 +291,7 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 				selectedItemId: null,
 				selectedListId: null,
 			});
+			setScrollResetNonce((n) => n + 1);
 		},
 		[navigateTo]
 	);
@@ -300,9 +304,24 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 				selectedItemId: null,
 				selectedListId: null,
 			});
+			setScrollResetNonce((n) => n + 1);
 		},
 		[navigateTo]
 	);
+
+	// Reset scroll container to top whenever switching tabs, lists, or jumping via genre/franchise/analytics filters
+	useEffect(() => {
+		const rootEl = rootRef.current;
+		if (!rootEl) return;
+		const scrollContainer =
+			(rootEl.closest(".view-content") as HTMLElement | null) ?? rootEl.parentElement;
+		if (scrollContainer) {
+			scrollContainer.scrollTop = 0;
+		}
+		if (rootEl.scrollTop > 0) {
+			rootEl.scrollTop = 0;
+		}
+	}, [activeTab, selectedListId, scrollResetNonce]);
 
 	const handleOpenWrapped = useCallback((year?: number | "all") => {
 		setShowTmdbPopover(false);
@@ -928,7 +947,7 @@ const CineHubInner: React.FC<CineHubAppProps> = ({
 											...filters,
 											sortBy:
 												filters.sortBy === "year_asc"
-													? "recent"
+													? DEFAULT_FILTER_STATE.sortBy
 													: "year_asc",
 										})
 									}

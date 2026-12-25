@@ -36,5 +36,8 @@
   - [x] Evoluir o **Gráfico das Conexões** (integração nativa com o Gráfico do Obsidian: geração automática de hubs MOC em `Conexoes/Generos/` e `Conexoes/Franquias/` sem alterar as notas de mídia, paleta de cores em `.obsidian/graph.json`, comando + Configurações → Dados para sincronizar e atalho **Gráfico Local** direto na Ficha Studio)
 
 ## Pós-`v1.0.0` — Evoluções Futuras (Backlog)
+- [x] **Hierarquia Obra Principal ↔ Temporadas & Derivados (`v1.1.0` na `develop`)** — notas filhas (`entry_type`, `parent_media`, `season_number`), ocultação configurável na Biblioteca, chips de filtro, lista clicável no modal de detalhes e IDs externos de anime (`mal_id`, `kitsu_id`, `anilist_id`)
+- [x] **Fix: scroll ao topo ao navegar entre abas/filtros** — ao clicar em um gênero (*Explorar por gênero* na Vitrine), franquia ou métrica de Analytics, resetar o scroll do `.view-content` para `top: 0` em vez de manter a rolagem anterior
+- [x] **UX: ordenação padrão da Biblioteca como `Assistidos recentemente` (`last_watched`)** — trocar `DEFAULT_FILTER_STATE.sortBy` de `"recent"` (adicionados na vault) para `"last_watched"`
 - [ ] **Sincronização automática do Gráfico do Obsidian** (atualizar hubs em `Conexoes/` automaticamente ao criar/editar obras)
 - [ ] **Opção de notas-hub para Estúdios / Décadas** no sincronizador do Gráfico do Obsidian
