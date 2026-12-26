@@ -77,11 +77,29 @@ test("planObsidianGraphHubs builds clean hierarchical bouquet topology without s
 			rating: 10,
 			genres: ["Aventura", "Comédia", "Animação"],
 		}),
+		makeItem({
+			filePath: "Animes/Fullmetal Alchemist Brotherhood (2009).md",
+			title: "Fullmetal Alchemist: Brotherhood",
+			type: "anime",
+			year: 2009,
+			rating: 10,
+			genres: ["Anime", "Animação", "Drama"],
+		}),
+		makeItem({
+			filePath: "Animes/Steins Gate (2011).md",
+			title: "Steins;Gate",
+			type: "anime",
+			year: 2011,
+			rating: 9.5,
+			genres: ["Animação", "Ficção científica"],
+		}),
 	];
 
-	// Specificity: Animação beats Aventura/Comédia; Ficção científica beats Aventura/Ação/Drama
+	// Specificity: Anime stays separate from Animação; Animação beats Aventura/Comédia; Sci-Fi beats Aventura/Ação/Drama
 	assert.equal(pickPrimaryGenreKey(items[0])?.key, "ficcao cientifica");
 	assert.equal(pickPrimaryGenreKey(items[3])?.key, "animacao");
+	assert.equal(pickPrimaryGenreKey(items[4])?.key, "anime");
+	assert.equal(pickPrimaryGenreKey(items[5])?.key, "anime");
 
 	const hubs = planObsidianGraphHubs(items, DEFAULT_SETTINGS, "pt-BR");
 	const genres = hubs.filter((h) => h.kind === "genre");
@@ -89,10 +107,16 @@ test("planObsidianGraphHubs builds clean hierarchical bouquet topology without s
 	const directors = hubs.filter((h) => h.kind === "director");
 
 	assert.equal(franchises.length, 1); // Dune (2) — Standalone Only skipped
-	assert.equal(genres.length, 1); // Ficção científica has Dune franchise + Arrival (2 entries); Animação has only 1
+	assert.equal(genres.length, 2); // Anime (2) + Ficção científica (Dune + Arrival); Animação has only 1
 	assert.equal(directors.length, 0);
 
-	const scifi = genres[0];
+	const animeHub = genres.find((g) => g.title === "Anime");
+	assert.ok(animeHub);
+	assert.equal(animeHub.path, "Conexoes/Generos/Anime.md");
+	assert.equal(animeHub.count, 2);
+
+	const scifi = genres.find((g) => g.title === "Ficção científica");
+	assert.ok(scifi);
 	assert.equal(scifi.title, "Ficção científica");
 	assert.equal(scifi.count, 3); // 2 in Dune franchise + 1 Arrival
 	// Hierarchical: Genre links ONCE to the Dune franchise hub and directly to standalone Arrival (NOT Dune movies again!)
@@ -114,10 +138,15 @@ test("planObsidianGraphHubs builds clean hierarchical bouquet topology without s
 	);
 	assert.equal(withDirs.filter((h) => h.kind === "director").length, 1);
 
-	// Obsidian graph config sets Ink Vault-style vivid color groups and tight bouquet forces
+	// Obsidian graph config sets distinct color groups for Anime vs Animation and tight bouquet forces
 	const cfg = buildObsidianGraphConfig(DEFAULT_SETTINGS, { customFlag: true });
 	assert.equal(cfg.customFlag, true);
 	assert.equal(cfg.linkDistance, 65);
 	assert.equal(cfg.linkStrength, 1);
 	assert.equal(cfg.colorGroups[0].color.rgb, hexToObsidianRgb("#f97316"));
+	const animeGroup = cfg.colorGroups.find((g) => g.query.includes('path:"Animes"'));
+	const animGroup = cfg.colorGroups.find((g) => g.query.includes('[genres:"Animação"]'));
+	assert.ok(animeGroup);
+	assert.ok(animGroup);
+	assert.notEqual(animeGroup.color.rgb, animGroup.color.rgb);
 });

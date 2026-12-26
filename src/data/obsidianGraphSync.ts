@@ -66,9 +66,9 @@ function pickCanonicalLabel(counts: Map<string, number>): string {
  * Lower rank = higher priority.
  */
 const GENRE_SPECIFICITY_RANK: Record<string, number> = {
+	anime: 0,
 	animacao: 1,
 	animation: 1,
-	anime: 1,
 	documentario: 2,
 	documentary: 2,
 	terror: 3,
@@ -113,7 +113,6 @@ const GENRE_CANONICAL_MERGE: Record<string, string> = {
 	"action & adventure": "acao",
 	action: "acao",
 	animation: "animacao",
-	anime: "animacao",
 	documentary: "documentario",
 	horror: "terror",
 	western: "faroeste",
@@ -129,11 +128,7 @@ const GENRE_CANONICAL_MERGE: Record<string, string> = {
 
 export function pickPrimaryGenreKey(item: MediaItem): { key: string; rawLabel: string } | null {
 	if (item.type === "anime") {
-		const animGenre = item.genres.find((g) => {
-			const k = normalizeBucketKey(g);
-			return k === "animacao" || k === "animation" || k === "anime";
-		});
-		return { key: "animacao", rawLabel: animGenre?.trim() || "Animação" };
+		return { key: "anime", rawLabel: "Anime" };
 	}
 	if (item.type === "documentario") {
 		return { key: "documentario", rawLabel: "Documentário" };
@@ -530,7 +525,11 @@ export function buildObsidianGraphConfig(
 		{ query: `path:"${lists}"`, color: { a: 1, rgb: hexToObsidianRgb("#fbbf24") } },
 		// Vibrant media petal colors by family (first match wins!)
 		{
-			query: `path:"${anime}" OR [genres:"Animação"] OR [genres:"Animation"]`,
+			query: `path:"${anime}" OR [genres:"Anime"]`,
+			color: { a: 1, rgb: hexToObsidianRgb("#ec4899") },
+		},
+		{
+			query: `[genres:"Animação"] OR [genres:"Animation"]`,
 			color: { a: 1, rgb: hexToObsidianRgb("#a855f7") },
 		},
 		{
@@ -551,7 +550,7 @@ export function buildObsidianGraphConfig(
 		},
 		{
 			query: `[genres:"Drama"] OR [genres:"História"] OR [genres:"Guerra"]`,
-			color: { a: 1, rgb: hexToObsidianRgb("#ec4899") },
+			color: { a: 1, rgb: hexToObsidianRgb("#14b8a6") },
 		},
 	];
 
