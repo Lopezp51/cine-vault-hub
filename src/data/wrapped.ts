@@ -108,6 +108,32 @@ export function extractWrappedYears(items: MediaItem[]): number[] {
 	return Array.from(years).sort((a, b) => b - a);
 }
 
+/**
+ * Returns a sliding window of up to `maxVisible` ascending years that always
+ * keeps `selectedYear` visible (and centered when possible) in the top switcher.
+ */
+export function getVisibleWrappedYears(
+	yearsAsc: number[],
+	selectedYear: number | "all",
+	maxVisible = 6
+): number[] {
+	if (yearsAsc.length <= maxVisible) return yearsAsc;
+	if (typeof selectedYear !== "number") {
+		return yearsAsc.slice(-maxVisible);
+	}
+	const idx = yearsAsc.indexOf(selectedYear);
+	if (idx === -1) {
+		return yearsAsc.slice(-maxVisible);
+	}
+	const half = Math.floor(maxVisible / 2);
+	let start = idx - half;
+	if (start < 0) start = 0;
+	if (start + maxVisible > yearsAsc.length) {
+		start = Math.max(0, yearsAsc.length - maxVisible);
+	}
+	return yearsAsc.slice(start, start + maxVisible);
+}
+
 function computeLongestStreakDays(datesIso: string[]): number {
 	if (datesIso.length === 0) return 0;
 	const uniqueDays = Array.from(new Set(datesIso)).sort();

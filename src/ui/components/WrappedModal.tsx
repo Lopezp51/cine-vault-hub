@@ -1,9 +1,10 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { App, Notice } from "obsidian";
 import type { CineVaultSettings, MediaItem, RatingDisplayMode } from "../../types/media";
 import {
 	computeWrappedReport,
 	extractWrappedYears,
+	getVisibleWrappedYears,
 	renderWrappedMarkdown,
 } from "../../data/wrapped";
 import { createWrappedMarkdownNote } from "../../data/mediaWriter";
@@ -65,6 +66,18 @@ export const WrappedModal: React.FC<WrappedModalProps> = ({
 		return yearsDesc[0] ?? "all";
 	});
 	const [exporting, setExporting] = useState(false);
+	const scrollRef = useRef<HTMLDivElement | null>(null);
+
+	useEffect(() => {
+		if (scrollRef.current) {
+			scrollRef.current.scrollTop = 0;
+		}
+	}, [selectedYear]);
+
+	const visibleYears = useMemo(
+		() => getVisibleWrappedYears(yearsAsc, selectedYear, 6),
+		[yearsAsc, selectedYear]
+	);
 
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent): void => {
@@ -208,7 +221,7 @@ export const WrappedModal: React.FC<WrappedModalProps> = ({
 						</button>
 
 						<div className="cvh-wrapped-year-pills">
-							{yearsAsc.slice(-6).map((yr) => (
+							{visibleYears.map((yr) => (
 								<button
 									key={yr}
 									type="button"
@@ -259,7 +272,7 @@ export const WrappedModal: React.FC<WrappedModalProps> = ({
 					</div>
 				</header>
 
-				<div className="cvh-wrapped-scroll">
+				<div className="cvh-wrapped-scroll" ref={scrollRef}>
 					{report.totalSessions === 0 && report.cinemaTripsCount === 0 ? (
 						<div className="cvh-muted-box cvh-wrapped-empty">
 							<SparklesIcon size={28} />

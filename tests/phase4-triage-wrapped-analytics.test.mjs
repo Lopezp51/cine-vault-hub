@@ -515,3 +515,14 @@ test("triage smart initial preset, missing-metadata detection and curated list m
 	assert.equal(removed.length, 1);
 	assert.equal(removed[0].note, "Masterpiece");
 });
+
+test("wrapped year switcher slides window to follow selectedYear across full history", async () => {
+	const { getVisibleWrappedYears } = await importTs("src/data/wrapped.ts");
+	const years = Array.from({ length: 23 }, (_, i) => 2004 + i); // 2004..2026
+
+	assert.deepEqual(getVisibleWrappedYears(years, "all", 6), [2021, 2022, 2023, 2024, 2025, 2026]);
+	assert.deepEqual(getVisibleWrappedYears(years, 2026, 6), [2021, 2022, 2023, 2024, 2025, 2026]);
+	assert.deepEqual(getVisibleWrappedYears(years, 2018, 6), [2015, 2016, 2017, 2018, 2019, 2020]);
+	assert.deepEqual(getVisibleWrappedYears(years, 2004, 6), [2004, 2005, 2006, 2007, 2008, 2009]);
+	assert.deepEqual(getVisibleWrappedYears([2024, 2025, 2026], 2024, 6), [2024, 2025, 2026]);
+});
